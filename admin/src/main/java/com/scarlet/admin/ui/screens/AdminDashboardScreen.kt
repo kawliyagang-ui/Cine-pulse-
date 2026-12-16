@@ -1,5 +1,10 @@
 package com.scarlet.admin.ui.screens
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -29,14 +34,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.MovieFilter
 import androidx.compose.material.icons.filled.NetworkCheck
@@ -78,6 +87,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -218,7 +228,9 @@ fun AdminDashboardScreen(
                             onTestConnection = viewModel::testConnection,
                             onSaveApiKey = viewModel::saveApiKey,
                             onSaveProxyUrlOnly = viewModel::saveProxyUrlMetadataOnly,
-                            onRefreshStatus = { viewModel.refreshWorkerStatus() }
+                            onResetProxyUrl = viewModel::resetStoredProxyUrl,
+                            onRefreshStatus = { viewModel.refreshWorkerStatus() },
+                            onShowBanner = viewModel::showBanner
                         )
                         AdminTab.CONTENT -> ContentManagementTab(
                             config = contentConfig,
@@ -378,14 +390,23 @@ private fun ApiConfigTab(
     onTestConnection: () -> Unit,
     onSaveApiKey: () -> Unit,
     onSaveProxyUrlOnly: () -> Unit,
-    onRefreshStatus: () -> Unit
+    onResetProxyUrl: () -> Unit,
+    onRefreshStatus: () -> Unit,
+    onShowBanner: (String, Boolean) -> Unit
 ) {
+    val context = LocalContext.current
     var keyVisible by remember { mutableStateOf(false) }
+    var setupExpanded by remember(backendConfig?.apiStatus) {
+        mutableStateOf(backendConfig?.apiStatus != "connected")
+    }
 
     val isTestedAndReady = apiUi.lastTestResult?.ok == true &&
         apiUi.apiKeyInput.trim().isNotEmpty() &&
         apiUi.apiKeyInput.trim() == apiUi.testedForKey &&
         apiUi.proxyBaseUrl.trim() == apiUi.testedForProxyUrl
+
+    val hasInvalidStoredUrl = backendConfig?.apiStatus == "error" ||
+        backendConfig?.proxyBaseUrl?.contains("inepulse-edge", ignoreCase = true) == true
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -465,6 +486,17 @@ private fun ApiConfigTab(
                             color = MaterialTheme.colorScheme.error
                         )
                     }
+                    if (hasInvalidStoredUrl) {
+                        TextButton(
+                            onClick = onResetProxyUrl,
+                            modifier = Modifier.testTag("reset_proxy_url_button")
+                        ) {
+                            Text(
+                                text = "Clear Saved Invalid URL",
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -495,25 +527,26 @@ private fun ApiConfigTab(
                         placeholder = { Text("https://scarlet-secure-proxy.your-subdomain.workers.dev") },
                         supportingText = {
                             Text(
-                                text = "Deploy backend/cloudflare-worker/src/index.js on Cloudflare Workers and paste its URL here (not inepulse-edge).",
+                                text = "Enter your Scarlet Proxy Worker URL (not the CinePulse origin edge unless it exposes /admin/* and /proxy/*).",
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         },
-                        isError = apiUi.proxyBaseUrl.contains("inepulse-edge", ignoreCase = true),
+                        trailingIcon = {
+                            if (apiUi.proxyBaseUrl.isNotEmpty()) {
+                                IconButton(onClick = { onProxyUrlChange("") }) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Close,
+                                        contentDescription = "Clear Proxy URL"
+                                    )
+                                }
+                            }
+                        },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("proxy_base_url_input")
                     )
-
-                    if (apiUi.proxyBaseUrl.contains("inepulse-edge", ignoreCase = true)) {
-                        Text(
-                            text = "inepulse-edge is your upstream API. The Proxy Worker connects to inepulse-edge server-side — paste your scarlet-secure-proxy.*.workers.dev URL above.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.error
-                        )
-                    }
 
                     OutlinedButton(
                         onClick = onSaveProxyUrlOnly,
@@ -641,6 +674,165 @@ private fun ApiConfigTab(
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                    }
+                }
+            }
+        }
+
+        item {
+            var useExistingWorkerMode by remember { mutableStateOf(true) }
+            AdminGlassCard(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { setupExpanded = !setupExpanded },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Worker Setup Guide (On Phone)",
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            Text(
+                                text = "Keep x-api-key hidden from Main App using your existing Worker or a new one",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        IconButton(onClick = { setupExpanded = !setupExpanded }) {
+                            Icon(
+                                imageVector = if (setupExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                                contentDescription = if (setupExpanded) "Collapse setup guide" else "Expand setup guide"
+                            )
+                        }
+                    }
+
+                    AnimatedVisibility(visible = setupExpanded) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilterChip(
+                                    selected = useExistingWorkerMode,
+                                    onClick = { useExistingWorkerMode = true },
+                                    label = { Text("Existing Worker") },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = Color(0x44E50914),
+                                        selectedLabelColor = Color.White
+                                    )
+                                )
+                                FilterChip(
+                                    selected = !useExistingWorkerMode,
+                                    onClick = { useExistingWorkerMode = false },
+                                    label = { Text("New Separate Worker") },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = Color(0x44E50914),
+                                        selectedLabelColor = Color.White
+                                    )
+                                )
+                            }
+
+                            if (useExistingWorkerMode) {
+                                Text(
+                                    text = "Add Scarlet /admin/* and /proxy/* directly into your existing inepulse-edge Worker (no 2nd Worker needed):",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = "1. Tap Copy Add-on Code below.\n" +
+                                        "2. Open Cloudflare Dashboard → Workers & Pages → your existing Worker → Edit code.\n" +
+                                        "3. Change `export default {` to `const cinepulseHandler = {` (keep all existing code intact).\n" +
+                                        "4. Paste the copied Add-on code at the VERY BOTTOM and click Deploy.\n" +
+                                        "5. In Settings → Variables and Secrets: add Secret `UPSTREAM_API_KEY` = your x-api-key (fastest), or bind KV `SCARLET_SECRETS_KV` + Secret `VAULT_ENCRYPTION_KEY` to edit keys from this app.\n" +
+                                        "6. Enter your Worker URL above and tap Sync & Save Proxy URL.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            } else {
+                                Text(
+                                    text = "Deploy a dedicated Proxy Worker in front of inepulse-edge without editing your existing Worker:",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = "1. Tap Copy Worker Code below.\n" +
+                                        "2. Open Cloudflare Dashboard → Workers & Pages → Create Worker (e.g. scarlet-secure-proxy), paste the code, and Deploy.\n" +
+                                        "3. In Settings → Variables and Secrets: add Secret `UPSTREAM_API_KEY` = your x-api-key (fastest), or bind KV `SCARLET_SECRETS_KV` + Secret `VAULT_ENCRYPTION_KEY`.\n" +
+                                        "4. Paste your new `https://scarlet-secure-proxy.<subdomain>.workers.dev` URL above and tap Sync & Save Proxy URL.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Button(
+                                    onClick = {
+                                        val assetName = if (useExistingWorkerMode) {
+                                            "scarlet-existing-worker-addon.js"
+                                        } else {
+                                            "scarlet-proxy-worker.js"
+                                        }
+                                        runCatching {
+                                            val code = context.assets.open(assetName)
+                                                .bufferedReader().use { it.readText() }
+                                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                            clipboard.setPrimaryClip(ClipData.newPlainText("Scarlet Worker Code", code))
+                                        }.fold(
+                                            onSuccess = {
+                                                val msg = if (useExistingWorkerMode) {
+                                                    "Add-on code copied! Rename `export default {` to `const cinepulseHandler = {` and paste at the bottom."
+                                                } else {
+                                                    "Proxy Worker code copied! Paste it into a new Cloudflare Worker."
+                                                }
+                                                onShowBanner(msg, false)
+                                            },
+                                            onFailure = { err ->
+                                                onShowBanner("Could not copy code: ${err.localizedMessage ?: "error"}", true)
+                                            }
+                                        )
+                                    },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp)
+                                        .testTag("copy_worker_code_button")
+                                ) {
+                                    Icon(Icons.Filled.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = if (useExistingWorkerMode) "Copy Add-on Code" else "Copy Worker Code",
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+
+                                OutlinedButton(
+                                    onClick = {
+                                        runCatching {
+                                            context.startActivity(
+                                                Intent(Intent.ACTION_VIEW, Uri.parse("https://dash.cloudflare.com"))
+                                            )
+                                        }
+                                    },
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        contentColor = MaterialTheme.colorScheme.onSurface
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp)
+                                        .testTag("open_cloudflare_button")
+                                ) {
+                                    Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Cloudflare", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
                     }
                 }
             }

@@ -145,10 +145,26 @@ class AdminRepository(
         if (!base.startsWith("https://")) {
             return "Proxy Base URL must start with https://"
         }
-        if (base.contains("inepulse-edge", ignoreCase = true)) {
-            return "This is the upstream Movie API URL (inepulse-edge), not your Scarlet Proxy Worker. Deploy backend/cloudflare-worker/src/index.js on Cloudflare Workers and enter your scarlet-secure-proxy.*.workers.dev URL."
-        }
         return null
+    }
+
+    private fun nonProxyResponseMessage(
+        base: String,
+        httpCode: Int,
+        hasCinePulseHeader: Boolean,
+        body: String,
+        jsonError: String?
+    ): String {
+        if (!jsonError.isNullOrBlank()) return jsonError
+        val looksLikeCinePulseOrigin = hasCinePulseHeader ||
+            base.contains("inepulse-edge", ignoreCase = true) ||
+            body.contains("CinePulse", ignoreCase = true) ||
+            body.trimStart().startsWith("<")
+        return if (looksLikeCinePulseOrigin) {
+            "This Worker does not have Scarlet /admin/* routes yet (/admin/status returned HTML). Add the Scarlet Add-on code below to your existing Worker (or deploy a separate Proxy Worker), then retry."
+        } else {
+            "URL did not respond as a Scarlet Proxy Worker (HTTP $httpCode). Add the Scarlet Add-on code to your Worker and retry."
+        }
     }
 
     suspend fun fetchWorkerStatus(proxyBaseUrl: String): Result<WorkerStatusResult> {
@@ -160,8 +176,13 @@ class AdminRepository(
             val body = resp.body()?.string() ?: resp.errorBody()?.string().orEmpty()
             val json = runCatching { JSONObject(body) }.getOrNull()
             if (!resp.isSuccessful || json == null || !json.has("configured") || !json.has("storageMode")) {
-                val msg = json?.optString("error")?.ifBlank { null }
-                    ?: "URL did not respond as a Scarlet Proxy Worker (HTTP ${resp.code()}). Deploy backend/cloudflare-worker/src/index.js and enter that Worker URL."
+                val msg = nonProxyResponseMessage(
+                    base = base,
+                    httpCode = resp.code(),
+                    hasCinePulseHeader = resp.headers()["X-CinePulse-Edge"] != null,
+                    body = body,
+                    jsonError = json?.optString("error")?.ifBlank { null }
+                )
                 return Result.failure(IllegalStateException(msg))
             }
             Result.success(
@@ -210,17 +231,20 @@ class AdminRepository(
             val bodyStr = resp.body()?.string() ?: resp.errorBody()?.string().orEmpty()
             val json = runCatching { JSONObject(bodyStr) }.getOrNull()
             val isProxyJson = json != null && (json.has("upstreamStatus") || json.has("ok"))
-            val ok = resp.isSuccessful && isProxyJson && (json?.optBoolean("ok", false) == true)
+            val ok = resp.isSuccessful && isProxyJson && json.optBoolean("ok", false)
             ApiTestResult(
                 ok = ok,
                 upstreamStatus = json?.optInt("upstreamStatus", resp.code()) ?: resp.code(),
                 latencyMs = json?.optLong("latencyMs", 0L) ?: 0L,
                 sectionsCount = json?.optInt("sectionsCount", 0) ?: 0,
                 keyHint = json?.optString("keyHint", "")?.ifBlank { null },
-                error = if (ok) null else (
-                    json?.optString("error")?.ifBlank { null }
-                        ?: "URL is not a Scarlet Proxy Worker (HTTP ${resp.code()})."
-                    )
+                error = if (ok) null else nonProxyResponseMessage(
+                    base = base,
+                    httpCode = resp.code(),
+                    hasCinePulseHeader = resp.headers()["X-CinePulse-Edge"] != null,
+                    body = bodyStr,
+                    jsonError = json?.optString("error")?.ifBlank { null }
+                )
             )
         } catch (e: CancellationException) {
             throw e
@@ -250,25 +274,23 @@ class AdminRepository(
             val resp = proxyApi.putApiKey("$base/admin/api-key", getBearerToken(), payload)
             val bodyStr = resp.body()?.string() ?: resp.errorBody()?.string().orEmpty()
             val json = runCatching { JSONObject(bodyStr) }.getOrNull()
-            val ok = resp.isSuccessful && (json?.optBoolean("ok", false) == true)
+            val ok = resp.isSuccessful && json != null && json.optBoolean("ok", false)
 
             if (!ok) {
-                val errMsg = json?.optString("error")?.ifBlank { null }
-                    ?: "Proxy rejected API key (HTTP ${resp.code()})"
-                persistBackendMetadata(
-                    proxyBaseUrl = base,
-                    apiStatus = if (resp.code() == 422) "invalid" else "error",
-                    keyHint = null,
-                    lastLatencyMs = 0L,
-                    lastError = errMsg
+                val errMsg = nonProxyResponseMessage(
+                    base = base,
+                    httpCode = resp.code(),
+                    hasCinePulseHeader = resp.headers()["X-CinePulse-Edge"] != null,
+                    body = bodyStr,
+                    jsonError = json?.optString("error")?.ifBlank { null }
                 )
                 return Result.failure(IllegalStateException(errMsg))
             }
 
-            val hint = json?.optString("keyHint", "")?.ifBlank { null }
-            val latency = json?.optLong("latencyMs", 0L) ?: 0L
-            val sections = json?.optInt("sectionsCount", 0) ?: 0
-            val storageMode = json?.optString("storageMode", "cloudflare-worker-secret")
+            val hint = json.optString("keyHint", "").ifBlank { null }
+            val latency = json.optLong("latencyMs", 0L)
+            val sections = json.optInt("sectionsCount", 0)
+            val storageMode = json.optString("storageMode", "cloudflare-worker-secret")
 
             // Persist ONLY non-secret status metadata to Firestore (NEVER the raw API key)
             persistBackendMetadata(
@@ -292,13 +314,34 @@ class AdminRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            persistBackendMetadata(
-                proxyBaseUrl = base,
-                apiStatus = "error",
-                keyHint = null,
-                lastLatencyMs = 0L,
-                lastError = e.localizedMessage ?: "Failed to save key"
-            )
+            Result.failure(e)
+        }
+    }
+
+    suspend fun clearBackendProxyMetadata(): Result<Unit> {
+        val path = "app_config/backend"
+        return try {
+            val uid = requireUid()
+            val ref = db.collection("app_config").document("backend")
+            if (!ref.get().await().exists()) {
+                return Result.success(Unit)
+            }
+            ref.update(
+                mapOf(
+                    "proxyBaseUrl" to "",
+                    "apiStatus" to "unconfigured",
+                    "keyHint" to FieldValue.delete(),
+                    "lastLatencyMs" to FieldValue.delete(),
+                    "lastError" to FieldValue.delete(),
+                    "updatedBy" to uid,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logStructuredError(e, "write", path)
             Result.failure(e)
         }
     }

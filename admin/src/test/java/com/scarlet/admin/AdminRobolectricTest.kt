@@ -67,6 +67,20 @@ class AdminRobolectricTest {
         val result = repo.verifyOrBootstrapAdmin(uid = "", email = "test@example.com", displayName = "Test")
         assertTrue(result.isFailure)
     }
+
+    @Test
+    fun `bundled proxy worker assets are readable and complete`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val script = context.assets.open("scarlet-proxy-worker.js").bufferedReader().use { it.readText() }
+        assertTrue(script.contains("https://inepulse-edge.siamvai9474737.workers.dev"))
+        assertTrue(script.contains("/admin/status"))
+        assertTrue(script.contains("/proxy/v1/home"))
+
+        val addon = context.assets.open("scarlet-existing-worker-addon.js").bufferedReader().use { it.readText() }
+        assertTrue(addon.contains("cinepulseHandler.fetch"))
+        assertTrue(addon.contains("/admin/status"))
+        assertTrue(addon.contains("/proxy/v1/home"))
+    }
 }
 
 @RunWith(RobolectricTestRunner::class)

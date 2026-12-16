@@ -111,6 +111,10 @@ class AdminViewModel(
         _banner.value = null
     }
 
+    fun showBanner(text: String, isError: Boolean = false) {
+        _banner.value = AdminBannerMessage(text = text, isError = isError)
+    }
+
     fun onProxyBaseUrlChanged(url: String) {
         proxyInitialized = true
         _apiUi.update {
@@ -216,57 +220,76 @@ class AdminViewModel(
         }
     }
 
+    fun resetStoredProxyUrl() {
+        viewModelScope.launch {
+            _apiUi.update {
+                it.copy(
+                    proxyBaseUrl = "",
+                    workerStatus = null,
+                    workerStatusError = null,
+                    lastTestResult = null,
+                    testedForProxyUrl = ""
+                )
+            }
+            proxyInitialized = true
+            repository.clearBackendProxyMetadata().fold(
+                onSuccess = {
+                    _banner.value = AdminBannerMessage("Cleared invalid proxy URL from Firestore. Enter your Scarlet Proxy Worker URL below.")
+                },
+                onFailure = { e ->
+                    _banner.value = AdminBannerMessage(e.localizedMessage ?: "Failed to clear proxy URL.", isError = true)
+                }
+            )
+        }
+    }
+
     fun saveProxyUrlMetadataOnly() {
         val url = _apiUi.value.proxyBaseUrl.trim().trimEnd('/')
         if (!url.startsWith("https://")) {
             _banner.value = AdminBannerMessage("Proxy URL must start with https://", isError = true)
             return
         }
-        if (url.contains("inepulse-edge", ignoreCase = true)) {
-            _banner.value = AdminBannerMessage(
-                "Do not enter the upstream inepulse-edge URL here. Deploy backend/cloudflare-worker/src/index.js and enter your scarlet-secure-proxy Worker URL.",
-                isError = true
-            )
-            return
-        }
         viewModelScope.launch {
-            _apiUi.update { it.copy(isSyncingStatus = true) }
+            _apiUi.update { it.copy(isSyncingStatus = true, workerStatusError = null) }
             val statusResult = repository.fetchWorkerStatus(url)
-            val currentCfg = backendConfig.value
-            val apiStatus = statusResult.fold(
-                onSuccess = { s -> if (s.configured) "connected" else "unconfigured" },
-                onFailure = { "error" }
-            )
-            val keyHint = statusResult.getOrNull()?.keyHint ?: currentCfg?.keyHint
-            val lastErr = statusResult.exceptionOrNull()?.localizedMessage
-
-            val persistRes = repository.persistBackendMetadata(
-                proxyBaseUrl = url,
-                apiStatus = apiStatus,
-                keyHint = keyHint,
-                lastLatencyMs = currentCfg?.lastLatencyMs,
-                lastError = lastErr
-            )
-            _apiUi.update {
-                it.copy(
-                    isSyncingStatus = false,
-                    workerStatus = statusResult.getOrNull(),
-                    workerStatusError = lastErr
-                )
-            }
-            if (statusResult.isFailure) {
-                _banner.value = AdminBannerMessage(
-                    lastErr ?: "Proxy worker check failed.",
-                    isError = true
-                )
-                return@launch
-            }
-            persistRes.fold(
-                onSuccess = {
-                    _banner.value = AdminBannerMessage("Proxy Worker connected & saved ($apiStatus).")
+            statusResult.fold(
+                onSuccess = { status ->
+                    val currentCfg = backendConfig.value
+                    val apiStatus = if (status.configured) "connected" else "unconfigured"
+                    val keyHint = status.keyHint ?: currentCfg?.keyHint
+                    val persistRes = repository.persistBackendMetadata(
+                        proxyBaseUrl = url,
+                        apiStatus = apiStatus,
+                        keyHint = keyHint,
+                        lastLatencyMs = currentCfg?.lastLatencyMs,
+                        lastError = null
+                    )
+                    _apiUi.update {
+                        it.copy(
+                            isSyncingStatus = false,
+                            workerStatus = status,
+                            workerStatusError = null
+                        )
+                    }
+                    persistRes.fold(
+                        onSuccess = {
+                            _banner.value = AdminBannerMessage("Proxy Worker connected & saved ($apiStatus).")
+                        },
+                        onFailure = { e ->
+                            _banner.value = AdminBannerMessage(e.localizedMessage ?: "Failed to save proxy URL.", isError = true)
+                        }
+                    )
                 },
-                onFailure = { e ->
-                    _banner.value = AdminBannerMessage(e.localizedMessage ?: "Failed to save proxy URL.", isError = true)
+                onFailure = { err ->
+                    val msg = err.localizedMessage ?: "Proxy worker check failed."
+                    _apiUi.update {
+                        it.copy(
+                            isSyncingStatus = false,
+                            workerStatus = null,
+                            workerStatusError = msg
+                        )
+                    }
+                    _banner.value = AdminBannerMessage(msg, isError = true)
                 }
             )
         }

@@ -47,11 +47,19 @@ npx wrangler login
    ```
    Copy the deployed `https://scarlet-secure-proxy.<subdomain>.workers.dev` URL.
 
-### Option B (Mobile / Browser): Cloudflare Dashboard
+### Option B (Mobile / Browser): New Cloudflare Worker
 1. Open [dash.cloudflare.com](https://dash.cloudflare.com) → **Workers & Pages → Create → Create Worker**, name it `scarlet-secure-proxy`, paste the contents of `backend/cloudflare-worker/src/index.js`, and deploy.
 2. In **Workers & Pages → KV**, create a namespace (e.g. `scarlet_secrets`), then in the Worker's **Settings → Bindings**, add a KV namespace binding named **`SCARLET_SECRETS_KV`**.
-3. In the Worker's **Settings → Variables and Secrets**, add a **Secret** named **`VAULT_ENCRYPTION_KEY`** (any random 32+ character string).
-4. Copy the Worker URL (`https://scarlet-secure-proxy.<your-subdomain>.workers.dev`) into Scarlet Admin (do **not** enter `inepulse-edge.siamvai9474737.workers.dev` as the Proxy URL).
+3. In the Worker's **Settings → Variables and Secrets**, add a **Secret** named **`VAULT_ENCRYPTION_KEY`** (any random 32+ character string) — or simply add **`UPSTREAM_API_KEY`** as a Worker Secret.
+4. Copy the Worker URL (`https://scarlet-secure-proxy.<your-subdomain>.workers.dev`) into Scarlet Admin.
+
+### Option C (Keep Your Existing `inepulse-edge` Worker)
+If you do not want a second Worker, add Scarlet's `/admin/*` and `/proxy/*` routes directly to `inepulse-edge`:
+1. Open `inepulse-edge` in **Cloudflare Dashboard → Edit code**.
+2. Change `export default {` at the top of your existing Worker to `const cinepulseHandler = {` (keep all existing code unchanged).
+3. Append the entire contents of `backend/cloudflare-worker/src/existing-worker-addon.js` (also copyable via **Copy Add-on Code** inside Scarlet Admin) at the very bottom and click **Deploy**.
+4. In **Settings → Variables and Secrets**, add Secret **`UPSTREAM_API_KEY`** = your `x-api-key` (or bind **`SCARLET_SECRETS_KV`** + Secret **`VAULT_ENCRYPTION_KEY`** to edit keys dynamically from Scarlet Admin).
+5. Enter `https://inepulse-edge.siamvai9474737.workers.dev` in Scarlet Admin and press **Sync & Save Proxy URL**.
 
 ---
 
