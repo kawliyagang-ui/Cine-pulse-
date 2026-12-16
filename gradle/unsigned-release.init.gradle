@@ -1,0 +1,14 @@
+// Used when release signing credentials (KEYSTORE_PATH / STORE_PASSWORD / KEY_PASSWORD)
+// are not provided, allowing Gradle to produce unsigned release APKs without modifying
+// the project's signingConfigs in build.gradle.kts.
+allprojects { proj ->
+    proj.afterEvaluate {
+        def androidExt = proj.extensions.findByName("android")
+        if (androidExt != null && androidExt.hasProperty("buildTypes")) {
+            def releaseType = androidExt.buildTypes.findByName("release")
+            if (releaseType != null) {
+                releaseType.signingConfig = null
+            }
+        }
+    }
+}
