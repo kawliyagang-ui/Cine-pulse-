@@ -60,10 +60,10 @@ npx wrangler login
 Firebase is already provisioned for project **`gen-lang-client-0951996536`** (project number **`557262797120`**) with Firestore database **`ai-studio-android-cinepuls-7b7eb319-ec15-4f3c-9841-212d84ec7318`** and deployed security rules (`firestore.rules`).
 
 1. Ensure **Google Sign-In** is enabled in **Firebase Console → Authentication → Sign-in method** (for **Scarlet Admin**).
-2. Both **Scarlet Main** (`com.aistudio.scarletstream.vqmrkz`) and **Scarlet Admin** (`com.aistudio.scarletstream.admin.vqmrkz`) are registered in Firebase project **`gen-lang-client-0951996536`** for the workspace/CI `debug.keystore`:
-   - `debug.keystore` SHA-1: `E6:D8:75:36:AC:80:18:23:43:E3:C8:F8:D1:05:35:33:B5:77:16:5F`
-   - `debug.keystore` SHA-256: `C6:B3:3D:0D:1C:85:59:B5:E5:51:9D:9B:52:C2:F7:31:05:4B:A9:08:79:9A:12:D1:24:EA:8B:4C:5A:A7:CD:71`
-   - If you sign a **Release** APK with your own `my-upload-key.jks`, add that release keystore's SHA-1 & SHA-256 to **`com.aistudio.scarletstream.admin.vqmrkz`** in **Firebase Console → Project Settings → Your apps** (`keytool -list -v -keystore my-upload-key.jks`).
+2. Both **Scarlet Main** (`com.aistudio.scarletstream.vqmrkz`) and **Scarlet Admin** (`com.aistudio.scarletstream.admin.vqmrkz`) are registered in Firebase project **`gen-lang-client-0951996536`**:
+   - Workspace/CI `debug.keystore` SHA-1: `E6:D8:75:36:AC:80:18:23:43:E3:C8:F8:D1:05:35:33:B5:77:16:5F`
+   - Also registered on `com.aistudio.scarletstream.admin.vqmrkz`: `B3:01:5B:B4:37:C0:82:36:50:4B:A3:6A:71:8B:32:B7:D0:D2:6A:1A` and `34:80:89:9D:D5:4F:B8:DC:B4:C0:81:4B:73:3B:52:99:2F:DC:38:94`
+   - Always push `debug.keystore.base64` with `.github/workflows/android-build.yml` so GitHub Actions debug builds always use the registered `E6:D8:75:36:...` key instead of generating a random new key. If you sign a **Release** APK with your own `my-upload-key.jks`, add that release keystore's SHA-1 & SHA-256 to **`com.aistudio.scarletstream.admin.vqmrkz`** in **Firebase Console → Project Settings → Your apps** (`keytool -list -v -keystore my-upload-key.jks`).
 3. The primary admin email (`patsatbro@gmail.com`) is automatically bootstrapped into `/admins/{uid}` on first verified Google Sign-In in Scarlet Admin. Additional admins can be added from the **Firebase** tab in Scarlet Admin.
 
 ---

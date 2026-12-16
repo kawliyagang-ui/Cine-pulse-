@@ -101,6 +101,10 @@ jobs:
           ls -lh admin/build/outputs/apk/debug/*.apk
           ls -lh app/build/outputs/apk/release/*.apk
           ls -lh admin/build/outputs/apk/release/*.apk
+          APKSIGNER=$(find "$ANDROID_SDK_ROOT/build-tools" -name apksigner -type f 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -n "$APKSIGNER" ]; then
+            "$APKSIGNER" verify --print-certs admin/build/outputs/apk/debug/admin-debug.apk || true
+          fi
 
       - name: Upload Build Logs on Failure
         if: failure()
