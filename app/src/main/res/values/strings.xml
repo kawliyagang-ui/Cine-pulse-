@@ -1,0 +1,22 @@
+<resources>
+    <string name="app_name">Scarlet</string>
+    <string name="tagline">Luxury Cinema &amp; Series</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_movies">Movies</string>
+    <string name="nav_tv_shows">TV Shows</string>
+    <string name="nav_search">Search</string>
+    <string name="nav_profile">Profile</string>
+    <string name="play_now">Play Now</string>
+    <string name="resume_playing">Resume</string>
+    <string name="add_to_watchlist">Watchlist</string>
+    <string name="in_watchlist">In Watchlist</string>
+    <string name="download">Download</string>
+    <string name="watch_trailer">Trailer</string>
+    <string name="backend_not_configured_title">Streaming Service Connecting</string>
+    <string name="backend_not_configured_desc">An administrator has not connected the streaming backend proxy yet. Configure your Cloudflare Worker proxy URL and API key in the Scarlet Admin app.</string>
+    <string name="maintenance_title">Scheduled Maintenance</string>
+    <string name="empty_watchlist">Your watchlist is empty. Tap Watchlist on any title to save it here.</string>
+    <string name="empty_search_prompt">Search movies, TV series, actors, or genres</string>
+    <string name="no_results_found">No matching titles found.</string>
+    <string name="retry">Retry</string>
+</resources>

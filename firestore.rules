@@ -1,0 +1,257 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn() &&
+        request.auth.token.email_verified == true &&
+        request.auth.token.email == 'patsatbro@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isSignedIn() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.active == true
+      );
+    }
+
+    function isValidTheme(val) {
+      return val is string && val in ['dark', 'light', 'system'];
+    }
+
+    function isValidAccent(val) {
+      return val is string && val in ['scarlet', 'crimson', 'rose', 'amber', 'violet'];
+    }
+
+    function isValidAdminRecord(data) {
+      return data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        data.active is bool &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+        isValidTheme(data.preferredTheme) &&
+        isValidAccent(data.accentId) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidWatchlistItem(data) {
+      return data.mediaId is string && data.mediaId.size() >= 1 && data.mediaId.size() <= 256 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.mediaType is string && data.mediaType in ['movie', 'tv'] &&
+        data.posterUrl is string && data.posterUrl.size() <= 1000 &&
+        (!('backdropUrl' in data) || (data.backdropUrl is string && data.backdropUrl.size() <= 1000)) &&
+        (data.rating is number) && data.rating >= 0 && data.rating <= 10 &&
+        data.releaseYear is string && data.releaseYear.size() <= 32 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidContinueWatchingItem(data) {
+      return data.mediaId is string && data.mediaId.size() >= 1 && data.mediaId.size() <= 256 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.mediaType is string && data.mediaType in ['movie', 'tv'] &&
+        data.posterUrl is string && data.posterUrl.size() <= 1000 &&
+        (!('backdropUrl' in data) || (data.backdropUrl is string && data.backdropUrl.size() <= 1000)) &&
+        data.positionMs is int && data.positionMs >= 0 &&
+        data.durationMs is int && data.durationMs >= 0 &&
+        (!('seasonNumber' in data) || (data.seasonNumber is int && data.seasonNumber >= 0 && data.seasonNumber <= 500)) &&
+        (!('episodeNumber' in data) || (data.episodeNumber is int && data.episodeNumber >= 0 && data.episodeNumber <= 5000)) &&
+        (!('episodeTitle' in data) || (data.episodeTitle is string && data.episodeTitle.size() <= 200)) &&
+        (!('streamPath' in data) || (data.streamPath is string && data.streamPath.size() <= 500)) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAppConfig(data) {
+      return data.configType is string && data.configType in ['backend', 'content', 'settings'] &&
+        data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128 &&
+        (!('proxyBaseUrl' in data) || (data.proxyBaseUrl is string && data.proxyBaseUrl.size() <= 500)) &&
+        (!('apiStatus' in data) || (data.apiStatus is string && data.apiStatus in ['connected', 'invalid', 'unconfigured', 'error'])) &&
+        (!('keyHint' in data) || (data.keyHint is string && data.keyHint.size() <= 16)) &&
+        (!('lastLatencyMs' in data) || (data.lastLatencyMs is int && data.lastLatencyMs >= 0)) &&
+        (!('lastError' in data) || (data.lastError is string && data.lastError.size() <= 500)) &&
+        (!('featuredOverrideId' in data) || (data.featuredOverrideId is string && data.featuredOverrideId.size() <= 256)) &&
+        (!('featuredOverrideTitle' in data) || (data.featuredOverrideTitle is string && data.featuredOverrideTitle.size() <= 200)) &&
+        (!('announcementBanner' in data) || (data.announcementBanner is string && data.announcementBanner.size() <= 300)) &&
+        (!('disabledSectionIds' in data) || (data.disabledSectionIds is list && data.disabledSectionIds.size() <= 20 && (data.disabledSectionIds.size() == 0 || data.disabledSectionIds[0] is string))) &&
+        (!('hiddenMediaIds' in data) || (data.hiddenMediaIds is list && data.hiddenMediaIds.size() <= 100 && (data.hiddenMediaIds.size() == 0 || data.hiddenMediaIds[0] is string))) &&
+        (!('defaultThemeMode' in data) || isValidTheme(data.defaultThemeMode)) &&
+        (!('defaultAccentId' in data) || isValidAccent(data.defaultAccentId)) &&
+        (!('downloadsEnabled' in data) || data.downloadsEnabled is bool) &&
+        (!('maintenanceMode' in data) || data.maintenanceMode is bool) &&
+        (!('maintenanceMessage' in data) || (data.maintenanceMessage is string && data.maintenanceMessage.size() <= 300)) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidErrorLogEntry(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.source is string && data.source in ['main_app', 'admin_app', 'proxy'] &&
+        data.endpoint is string && data.endpoint.size() >= 1 && data.endpoint.size() <= 300 &&
+        data.httpStatus is int && data.httpStatus >= 0 && data.httpStatus <= 999 &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 500 &&
+        data.resolved is bool &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // Admins collection
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isSignedIn() && (request.auth.uid == adminId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(adminId) &&
+        isAdmin() &&
+        incoming().uid == adminId &&
+        incoming().keys().hasAll(['uid', 'email', 'displayName', 'active', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['uid', 'email', 'displayName', 'active', 'createdAt', 'updatedAt']) &&
+        isValidAdminRecord(incoming());
+      allow update: if isValidId(adminId) &&
+        isAdmin() &&
+        isValidAdminRecord(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'active', 'updatedAt']);
+      allow delete: if isValidId(adminId) && isAdmin();
+    }
+
+    // User Profiles (private to owner, read-accessible to admin)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().keys().hasAll(['userId', 'displayName', 'preferredTheme', 'accentId', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'photoUrl', 'preferredTheme', 'accentId', 'createdAt', 'updatedAt']) &&
+        isValidUserProfile(incoming());
+      allow update: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'preferredTheme', 'accentId', 'updatedAt']);
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      // Watchlist subcollection
+      match /watchlist/{itemId} {
+        allow get: if isValidId(userId) && isValidId(itemId) && isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isValidId(userId) && isValidId(itemId) &&
+          isOwner(userId) &&
+          incoming().keys().hasAll(['mediaId', 'title', 'mediaType', 'posterUrl', 'rating', 'releaseYear', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['mediaId', 'title', 'mediaType', 'posterUrl', 'backdropUrl', 'rating', 'releaseYear', 'createdAt', 'updatedAt']) &&
+          isValidWatchlistItem(incoming());
+        allow update: if isValidId(userId) && isValidId(itemId) &&
+          isOwner(userId) &&
+          isValidWatchlistItem(incoming()) &&
+          incoming().mediaId == existing().mediaId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'mediaType', 'posterUrl', 'backdropUrl', 'rating', 'releaseYear', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(itemId) && isOwner(userId);
+      }
+
+      // Continue Watching subcollection
+      match /continue_watching/{itemId} {
+        allow get: if isValidId(userId) && isValidId(itemId) && isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isValidId(userId) && isValidId(itemId) &&
+          isOwner(userId) &&
+          incoming().keys().hasAll(['mediaId', 'title', 'mediaType', 'posterUrl', 'positionMs', 'durationMs', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['mediaId', 'title', 'mediaType', 'posterUrl', 'backdropUrl', 'positionMs', 'durationMs', 'seasonNumber', 'episodeNumber', 'episodeTitle', 'streamPath', 'createdAt', 'updatedAt']) &&
+          isValidContinueWatchingItem(incoming());
+        allow update: if isValidId(userId) && isValidId(itemId) &&
+          isOwner(userId) &&
+          isValidContinueWatchingItem(incoming()) &&
+          incoming().mediaId == existing().mediaId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'mediaType', 'posterUrl', 'backdropUrl', 'positionMs', 'durationMs', 'seasonNumber', 'episodeNumber', 'episodeTitle', 'streamPath', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(itemId) && isOwner(userId);
+      }
+    }
+
+    // Platform Config (non-secret backend proxy URL, content flags, theme defaults)
+    match /app_config/{configId} {
+      allow get: if isValidId(configId) && configId in ['backend', 'content', 'settings'];
+      allow list: if isAdmin();
+      allow create: if isValidId(configId) && configId in ['backend', 'content', 'settings'] &&
+        isAdmin() &&
+        incoming().configType == configId &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().keys().hasAll(['configType', 'updatedBy', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly([
+          'configType', 'proxyBaseUrl', 'apiStatus', 'keyHint', 'lastLatencyMs', 'lastError',
+          'featuredOverrideId', 'featuredOverrideTitle', 'announcementBanner', 'disabledSectionIds', 'hiddenMediaIds',
+          'defaultThemeMode', 'defaultAccentId', 'downloadsEnabled', 'maintenanceMode', 'maintenanceMessage',
+          'updatedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidAppConfig(incoming());
+      allow update: if isValidId(configId) && configId in ['backend', 'content', 'settings'] &&
+        isAdmin() &&
+        isValidAppConfig(incoming()) &&
+        incoming().configType == existing().configType &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'proxyBaseUrl', 'apiStatus', 'keyHint', 'lastLatencyMs', 'lastError',
+          'featuredOverrideId', 'featuredOverrideTitle', 'announcementBanner', 'disabledSectionIds', 'hiddenMediaIds',
+          'defaultThemeMode', 'defaultAccentId', 'downloadsEnabled', 'maintenanceMode', 'maintenanceMessage',
+          'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if isValidId(configId) && isAdmin();
+    }
+
+    // Operational Error Logs
+    match /error_logs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(logId) &&
+        ((isSignedIn() && incoming().userId == request.auth.uid) ||
+         (!isSignedIn() && incoming().source == 'main_app' && incoming().userId.matches('^dev_[a-zA-Z0-9]{8,32}$'))) &&
+        incoming().resolved == false &&
+        incoming().keys().hasAll(['userId', 'source', 'endpoint', 'httpStatus', 'message', 'resolved', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'source', 'endpoint', 'httpStatus', 'message', 'resolved', 'createdAt', 'updatedAt']) &&
+        isValidErrorLogEntry(incoming());
+      allow update: if isValidId(logId) &&
+        isAdmin() &&
+        isValidErrorLogEntry(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['resolved', 'updatedAt']);
+      allow delete: if isValidId(logId) && isAdmin();
+    }
+  }
+}

@@ -1,0 +1,140 @@
+{
+  "entities": {
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Authorized platform administrator record stored at /admins/{adminId}.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID of the administrator" },
+        "email": { "type": "string", "description": "Verified administrator email" },
+        "displayName": { "type": "string", "description": "Administrator display name" },
+        "active": { "type": "boolean", "description": "Whether admin privileges are active" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": ["uid", "email", "displayName", "active", "createdAt", "updatedAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user profile and theme preferences stored at /users/{userId}.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "displayName": { "type": "string", "description": "User display name" },
+        "photoUrl": { "type": "string", "description": "Optional avatar URL" },
+        "preferredTheme": { "type": "string", "enum": ["dark", "light", "system"], "description": "Theme preference" },
+        "accentId": { "type": "string", "enum": ["scarlet", "crimson", "rose", "amber", "violet"], "description": "Accent color identifier" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": ["userId", "displayName", "preferredTheme", "accentId", "createdAt", "updatedAt"]
+    },
+    "WatchlistItem": {
+      "title": "WatchlistItem",
+      "description": "User-saved movie or TV series in /users/{userId}/watchlist/{itemId}.",
+      "type": "object",
+      "properties": {
+        "mediaId": { "type": "string", "description": "Upstream media path/ID" },
+        "title": { "type": "string", "description": "Display title" },
+        "mediaType": { "type": "string", "enum": ["movie", "tv"], "description": "Media type" },
+        "posterUrl": { "type": "string", "description": "Poster artwork URL" },
+        "backdropUrl": { "type": "string", "description": "Optional backdrop artwork URL" },
+        "rating": { "type": "number", "description": "Rating score" },
+        "releaseYear": { "type": "string", "description": "Release year or date" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": ["mediaId", "title", "mediaType", "posterUrl", "rating", "releaseYear", "createdAt", "updatedAt"]
+    },
+    "ContinueWatchingItem": {
+      "title": "ContinueWatchingItem",
+      "description": "Playback resume progress in /users/{userId}/continue_watching/{itemId}.",
+      "type": "object",
+      "properties": {
+        "mediaId": { "type": "string", "description": "Upstream media path/ID" },
+        "title": { "type": "string", "description": "Display title" },
+        "mediaType": { "type": "string", "enum": ["movie", "tv"], "description": "Media type" },
+        "posterUrl": { "type": "string", "description": "Poster artwork URL" },
+        "backdropUrl": { "type": "string", "description": "Optional backdrop URL" },
+        "positionMs": { "type": "integer", "description": "Last playback position in milliseconds" },
+        "durationMs": { "type": "integer", "description": "Total duration in milliseconds" },
+        "seasonNumber": { "type": "integer", "description": "Optional season number" },
+        "episodeNumber": { "type": "integer", "description": "Optional episode number" },
+        "episodeTitle": { "type": "string", "description": "Optional episode title" },
+        "streamPath": { "type": "string", "description": "Optional stream path identifier (never raw secret)" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": ["mediaId", "title", "mediaType", "posterUrl", "positionMs", "durationMs", "createdAt", "updatedAt"]
+    },
+    "AppConfig": {
+      "title": "AppConfig",
+      "description": "Non-secret platform configuration documents (backend, content, settings) managed by Admins.",
+      "type": "object",
+      "properties": {
+        "configType": { "type": "string", "enum": ["backend", "content", "settings"], "description": "Config document category" },
+        "proxyBaseUrl": { "type": "string", "description": "Cloudflare Worker proxy URL (no secrets)" },
+        "apiStatus": { "type": "string", "enum": ["connected", "invalid", "unconfigured", "error"], "description": "Current backend API health status" },
+        "keyHint": { "type": "string", "description": "Masked last-4 hint only, never full key" },
+        "lastLatencyMs": { "type": "integer", "description": "Last upstream test latency in ms" },
+        "lastError": { "type": "string", "description": "Last non-sensitive status error message" },
+        "featuredOverrideId": { "type": "string", "description": "Optional pinned hero media ID" },
+        "featuredOverrideTitle": { "type": "string", "description": "Optional pinned hero title" },
+        "announcementBanner": { "type": "string", "description": "Optional global announcement text" },
+        "disabledSectionIds": { "type": "array", "description": "Disabled home section identifiers" },
+        "hiddenMediaIds": { "type": "array", "description": "Hidden media IDs" },
+        "defaultThemeMode": { "type": "string", "enum": ["dark", "light", "system"], "description": "Default theme mode" },
+        "defaultAccentId": { "type": "string", "enum": ["scarlet", "crimson", "rose", "amber", "violet"], "description": "Default accent" },
+        "downloadsEnabled": { "type": "boolean", "description": "Global download toggle" },
+        "maintenanceMode": { "type": "boolean", "description": "Global maintenance toggle" },
+        "maintenanceMessage": { "type": "string", "description": "Optional maintenance banner text" },
+        "updatedBy": { "type": "string", "description": "Admin UID who updated config" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": ["configType", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "ErrorLogEntry": {
+      "title": "ErrorLogEntry",
+      "description": "Operational error telemetry logged for Admin monitoring at /error_logs/{logId}.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Authenticated reporter UID" },
+        "source": { "type": "string", "enum": ["main_app", "admin_app", "proxy"], "description": "Originating app or service" },
+        "endpoint": { "type": "string", "description": "Failing endpoint path" },
+        "httpStatus": { "type": "integer", "description": "HTTP status code if applicable" },
+        "message": { "type": "string", "description": "Sanitized error summary" },
+        "resolved": { "type": "boolean", "description": "Admin resolution state" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": ["userId", "source", "endpoint", "httpStatus", "message", "resolved", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Authorized administrator registry"
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile and theme/accent preferences"
+    },
+    "/users/{userId}/watchlist/{itemId}": {
+      "schema": { "$ref": "#/entities/WatchlistItem" },
+      "description": "User watchlist titles"
+    },
+    "/users/{userId}/continue_watching/{itemId}": {
+      "schema": { "$ref": "#/entities/ContinueWatchingItem" },
+      "description": "User playback resume progress"
+    },
+    "/app_config/{configId}": {
+      "schema": { "$ref": "#/entities/AppConfig" },
+      "description": "Platform configuration documents (backend, content, settings) without secrets"
+    },
+    "/error_logs/{logId}": {
+      "schema": { "$ref": "#/entities/ErrorLogEntry" },
+      "description": "Sanitized operational error logs for Admin monitoring"
+    }
+  }
+}

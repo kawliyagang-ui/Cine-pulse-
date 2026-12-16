@@ -1,0 +1,6 @@
+{
+  "name": "Scarlet",
+  "description": "Luxury red glassmorphism movie and TV series streaming platform with separate Main and Admin Android apps and secure Cloudflare Worker proxy.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">Scarlet Admin</string>
+    <string name="admin_subtitle">Edge Security &amp; Platform Console</string>
+    <string name="sign_in_with_google">Sign in with Google</string>
+    <string name="sign_out">Sign Out</string>
+    <string name="test_connection">Test Connection</string>
+    <string name="save_api_key">Save API Key</string>
+</resources>

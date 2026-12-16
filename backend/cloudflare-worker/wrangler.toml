@@ -1,0 +1,15 @@
+name = "scarlet-secure-proxy"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+
+[vars]
+FIREBASE_PROJECT_ID = "gen-lang-client-0951996536"
+FIRESTORE_DATABASE_ID = "ai-studio-android-cinepuls-7b7eb319-ec15-4f3c-9841-212d84ec7318"
+ADMIN_EMAILS = "patsatbro@gmail.com"
+
+# Create a KV namespace for encrypted dynamic key updates from the Admin App:
+# npx wrangler kv namespace create SCARLET_SECRETS_KV
+# Then uncomment and paste the returned ID:
+# [[kv_namespaces]]
+# binding = "SCARLET_SECRETS_KV"
+# id = "YOUR_KV_NAMESPACE_ID"
