@@ -3,7 +3,7 @@
     <string name="firestore_database_id" translatable="false">ai-studio-android-cinepuls-7b7eb319-ec15-4f3c-9841-212d84ec7318</string>
     <string name="default_web_client_id" translatable="false">557262797120-rqsd19scm54v3e4p2reurbnb7iv3k8fc.apps.googleusercontent.com</string>
     <string name="firebase_project_id" translatable="false">gen-lang-client-0951996536</string>
-    <string name="firebase_app_id" translatable="false">1:557262797120:android:1767f8b29f74da10e9e2a5</string>
+    <string name="firebase_app_id" translatable="false">1:557262797120:android:edf6d8270015cf3fe9e2a5</string>
     <string name="firebase_api_key" translatable="false">AIzaSyDMKFM2NGvB5JASz9CXwvLV-Flqwjr3XSA</string>
     <string name="firebase_storage_bucket" translatable="false">gen-lang-client-0951996536.firebasestorage.app</string>
     <string name="firebase_project_number" translatable="false">557262797120</string>
