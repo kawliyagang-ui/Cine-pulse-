@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.Button
@@ -68,8 +69,17 @@ fun AdminAuthScreen(
     val credentialManager = remember(context) { CredentialManager.create(context) }
 
     var isSigningIn by remember { mutableStateOf(false) }
+    var isBrowserSigningIn by remember { mutableStateOf(false) }
     var autoTried by remember { mutableStateOf(false) }
     var authError by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        checkPendingBrowserAuthResult(
+            onAuthSuccess = onSignedIn,
+            onAuthError = { msg -> authError = msg },
+            scope = scope
+        )
+    }
 
     LaunchedEffect(signedInEmail, accessDeniedEmail, verificationError) {
         if (!autoTried && signedInEmail == null && accessDeniedEmail == null && verificationError == null) {
@@ -281,13 +291,13 @@ fun AdminAuthScreen(
                                         authError = msg
                                     },
                                     scope = scope,
-                                    onAuthCancelled = {
+                                    onAuthCancelled = { msg ->
                                         isSigningIn = false
-                                        authError = "Sign-in was cancelled. Ensure a Google account is selected and the Admin package/SHA-1 is registered in Firebase."
+                                        authError = msg
                                     }
                                 )
                             },
-                            enabled = !isSigningIn,
+                            enabled = !isSigningIn && !isBrowserSigningIn,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(52.dp)
@@ -312,6 +322,49 @@ fun AdminAuthScreen(
                                 Text(
                                     text = stringResource(R.string.sign_in_with_google),
                                     fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                authError = null
+                                isBrowserSigningIn = true
+                                onAdminBrowserGoogleSignInClicked(
+                                    context = context,
+                                    onAuthSuccess = {
+                                        isBrowserSigningIn = false
+                                        onSignedIn()
+                                    },
+                                    onAuthError = { msg ->
+                                        isBrowserSigningIn = false
+                                        authError = msg
+                                    },
+                                    scope = scope
+                                )
+                            },
+                            enabled = !isSigningIn && !isBrowserSigningIn,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(50.dp)
+                                .testTag("admin_browser_google_sign_in_button"),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            if (isBrowserSigningIn) {
+                                CircularProgressIndicator(
+                                    color = MaterialTheme.colorScheme.primary,
+                                    strokeWidth = 2.dp,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Filled.OpenInBrowser,
+                                    contentDescription = null
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = stringResource(R.string.sign_in_with_google_browser),
+                                    fontWeight = FontWeight.Medium
                                 )
                             }
                         }

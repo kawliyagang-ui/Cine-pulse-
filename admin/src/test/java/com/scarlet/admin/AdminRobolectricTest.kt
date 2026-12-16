@@ -45,13 +45,14 @@ class AdminRobolectricTest {
     fun `admin activity launches into google sign-in gate when unauthenticated`() {
         activityRule.waitForIdle()
         activityRule.onNodeWithTag("admin_google_sign_in_button").assertIsDisplayed()
+        activityRule.onNodeWithTag("admin_browser_google_sign_in_button").assertIsDisplayed()
     }
 
     @Test
     fun `credential error formatter provides actionable messages`() {
-        val noCredMsg = formatCredentialErrorMessage(NoCredentialException("no credential"))
-        assertTrue(noCredMsg.contains("com.aistudio.scarletstream.admin.vqmrkz"))
-        assertTrue(noCredMsg.contains("SHA-1"))
+        val noCredMsg = formatCredentialErrorMessage(NoCredentialException("no credential"), "AA:BB:CC")
+        assertTrue(noCredMsg.contains("Sign in via Google Browser"))
+        assertTrue(noCredMsg.contains("AA:BB:CC"))
 
         val providerMsg = formatCredentialErrorMessage(GetCredentialProviderConfigurationException("missing"))
         assertTrue(providerMsg.contains("Play Services", ignoreCase = true))
