@@ -222,6 +222,13 @@ class AdminViewModel(
             _banner.value = AdminBannerMessage("Proxy URL must start with https://", isError = true)
             return
         }
+        if (url.contains("inepulse-edge", ignoreCase = true)) {
+            _banner.value = AdminBannerMessage(
+                "Do not enter the upstream inepulse-edge URL here. Deploy backend/cloudflare-worker/src/index.js and enter your scarlet-secure-proxy Worker URL.",
+                isError = true
+            )
+            return
+        }
         viewModelScope.launch {
             _apiUi.update { it.copy(isSyncingStatus = true) }
             val statusResult = repository.fetchWorkerStatus(url)
@@ -247,9 +254,16 @@ class AdminViewModel(
                     workerStatusError = lastErr
                 )
             }
+            if (statusResult.isFailure) {
+                _banner.value = AdminBannerMessage(
+                    lastErr ?: "Proxy worker check failed.",
+                    isError = true
+                )
+                return@launch
+            }
             persistRes.fold(
                 onSuccess = {
-                    _banner.value = AdminBannerMessage("Proxy URL saved to Firestore ($apiStatus).")
+                    _banner.value = AdminBannerMessage("Proxy Worker connected & saved ($apiStatus).")
                 },
                 onFailure = { e ->
                     _banner.value = AdminBannerMessage(e.localizedMessage ?: "Failed to save proxy URL.", isError = true)

@@ -132,6 +132,7 @@ fun AdminGlassCard(
         modifier = modifier,
         shape = shape,
         color = Color(0xCC180E14),
+        contentColor = MaterialTheme.colorScheme.onSurface,
         border = BorderStroke(
             1.dp,
             Brush.linearGradient(

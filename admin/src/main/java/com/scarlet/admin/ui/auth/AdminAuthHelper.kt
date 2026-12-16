@@ -41,7 +41,11 @@ tailrec fun Context?.findActivity(): Activity? = when (this) {
     else -> null
 }
 
-fun getAppSigningSha1(context: Context): String? {
+fun getAppSigningSha1(context: Context): String? = getAppSigningDigest(context, "SHA-1")
+
+fun getAppSigningSha256(context: Context): String? = getAppSigningDigest(context, "SHA-256")
+
+private fun getAppSigningDigest(context: Context, algorithm: String): String? {
     return try {
         val pm = context.packageManager
         val signatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -57,7 +61,7 @@ fun getAppSigningSha1(context: Context): String? {
             pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNATURES).signatures
         }
         val certBytes = signatures?.firstOrNull()?.toByteArray() ?: return null
-        val digest = MessageDigest.getInstance("SHA-1").digest(certBytes)
+        val digest = MessageDigest.getInstance(algorithm).digest(certBytes)
         digest.joinToString(":") { "%02X".format(it) }
     } catch (_: Exception) {
         null
@@ -212,13 +216,15 @@ fun onAdminGoogleSignInClicked(
             }
         } catch (e: GetCredentialCancellationException) {
             val sha1 = getAppSigningSha1(activity)
+            val sha256 = getAppSigningSha256(activity)
             val detail = e.errorMessage?.toString()?.takeIf { it.isNotBlank() }
             Log.w("AdminAuth", "Admin Sign-In cancelled (${detail ?: "no detail"}, SHA1=$sha1): ${e.message}", e)
             val message = buildString {
                 append("Google One-Tap sign-in was cancelled")
                 if (detail != null) append(" ($detail)")
-                append(". Use 'Sign in via Google Browser' below.")
+                append(". Register this APK SHA-1 in Firebase Console under com.aistudio.scarletstream.admin.vqmrkz:")
                 if (sha1 != null) append("\nAPK SHA-1: $sha1")
+                if (sha256 != null) append("\nAPK SHA-256: $sha256")
             }
             onAuthCancelled(message)
         } catch (e: CancellationException) {
@@ -264,8 +270,16 @@ fun onAdminBrowserGoogleSignInClicked(
         } catch (e: FirebaseAuthUserCollisionException) {
             onAuthError(e.localizedMessage ?: "Account conflict while signing in with Google.")
         } catch (e: FirebaseAuthException) {
-            Log.e("AdminAuth", "Browser Google Sign-In failed (${e.errorCode})", e)
-            onAuthError("Google Browser Sign-In failed (${e.errorCode}): ${e.localizedMessage ?: "Authentication error"}")
+            val sha1 = getAppSigningSha1(activity)
+            val sha256 = getAppSigningSha256(activity)
+            Log.e("AdminAuth", "Browser Google Sign-In failed (${e.errorCode}, SHA1=$sha1)", e)
+            val extra = if (e.errorCode == "ERROR_INVALID_CERT_HASH" && sha1 != null) {
+                "\nRegister this APK SHA-1 in Firebase Console → com.aistudio.scarletstream.admin.vqmrkz:\nSHA-1: $sha1" +
+                    (sha256?.let { "\nSHA-256: $it" } ?: "")
+            } else {
+                ""
+            }
+            onAuthError("Google Browser Sign-In failed (${e.errorCode}): ${e.localizedMessage ?: "Authentication error"}$extra")
         } catch (e: Exception) {
             Log.e("AdminAuth", "Browser Google Sign-In failed", e)
             onAuthError(e.localizedMessage ?: "Google Browser Sign-In cancelled or failed.")

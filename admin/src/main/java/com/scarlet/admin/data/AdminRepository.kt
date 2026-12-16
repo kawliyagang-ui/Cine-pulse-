@@ -141,15 +141,27 @@ class AdminRepository(
 
     // ---- Cloudflare Worker Proxy API Management ----
 
+    private fun validateProxyWorkerUrl(base: String): String? {
+        if (!base.startsWith("https://")) {
+            return "Proxy Base URL must start with https://"
+        }
+        if (base.contains("inepulse-edge", ignoreCase = true)) {
+            return "This is the upstream Movie API URL (inepulse-edge), not your Scarlet Proxy Worker. Deploy backend/cloudflare-worker/src/index.js on Cloudflare Workers and enter your scarlet-secure-proxy.*.workers.dev URL."
+        }
+        return null
+    }
+
     suspend fun fetchWorkerStatus(proxyBaseUrl: String): Result<WorkerStatusResult> {
         val base = proxyBaseUrl.trim().trimEnd('/')
         if (base.isBlank()) return Result.failure(IllegalArgumentException("Enter Proxy Base URL first."))
+        validateProxyWorkerUrl(base)?.let { return Result.failure(IllegalArgumentException(it)) }
         return try {
             val resp = proxyApi.getStatus("$base/admin/status", getBearerToken())
             val body = resp.body()?.string() ?: resp.errorBody()?.string().orEmpty()
             val json = runCatching { JSONObject(body) }.getOrNull()
-            if (!resp.isSuccessful || json == null) {
-                val msg = json?.optString("error")?.ifBlank { null } ?: "Proxy status returned HTTP ${resp.code()}"
+            if (!resp.isSuccessful || json == null || !json.has("configured") || !json.has("storageMode")) {
+                val msg = json?.optString("error")?.ifBlank { null }
+                    ?: "URL did not respond as a Scarlet Proxy Worker (HTTP ${resp.code()}). Deploy backend/cloudflare-worker/src/index.js and enter that Worker URL."
                 return Result.failure(IllegalStateException(msg))
             }
             Result.success(
@@ -169,14 +181,14 @@ class AdminRepository(
 
     suspend fun testApiConnection(proxyBaseUrl: String, apiKey: String): ApiTestResult {
         val base = proxyBaseUrl.trim().trimEnd('/')
-        if (!base.startsWith("https://")) {
+        validateProxyWorkerUrl(base)?.let { err ->
             return ApiTestResult(
                 ok = false,
                 upstreamStatus = 0,
                 latencyMs = 0L,
                 sectionsCount = 0,
                 keyHint = null,
-                error = "Proxy Base URL must start with https://"
+                error = err
             )
         }
         val cleanKey = apiKey.trim()
@@ -197,14 +209,18 @@ class AdminRepository(
             val resp = proxyApi.postTestConnection("$base/admin/test-connection", getBearerToken(), payload)
             val bodyStr = resp.body()?.string() ?: resp.errorBody()?.string().orEmpty()
             val json = runCatching { JSONObject(bodyStr) }.getOrNull()
-            val ok = resp.isSuccessful && (json?.optBoolean("ok", false) == true)
+            val isProxyJson = json != null && (json.has("upstreamStatus") || json.has("ok"))
+            val ok = resp.isSuccessful && isProxyJson && (json?.optBoolean("ok", false) == true)
             ApiTestResult(
                 ok = ok,
                 upstreamStatus = json?.optInt("upstreamStatus", resp.code()) ?: resp.code(),
                 latencyMs = json?.optLong("latencyMs", 0L) ?: 0L,
                 sectionsCount = json?.optInt("sectionsCount", 0) ?: 0,
                 keyHint = json?.optString("keyHint", "")?.ifBlank { null },
-                error = if (ok) null else (json?.optString("error")?.ifBlank { null } ?: "Proxy test failed (HTTP ${resp.code()})")
+                error = if (ok) null else (
+                    json?.optString("error")?.ifBlank { null }
+                        ?: "URL is not a Scarlet Proxy Worker (HTTP ${resp.code()})."
+                    )
             )
         } catch (e: CancellationException) {
             throw e
@@ -222,9 +238,7 @@ class AdminRepository(
 
     suspend fun saveApiKeySecurely(proxyBaseUrl: String, apiKey: String): Result<ApiTestResult> {
         val base = proxyBaseUrl.trim().trimEnd('/')
-        if (!base.startsWith("https://")) {
-            return Result.failure(IllegalArgumentException("Proxy Base URL must start with https://"))
-        }
+        validateProxyWorkerUrl(base)?.let { return Result.failure(IllegalArgumentException(it)) }
         val cleanKey = apiKey.trim()
         if (cleanKey.length < 8) {
             return Result.failure(IllegalArgumentException("API key is too short."))

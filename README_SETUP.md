@@ -47,6 +47,12 @@ npx wrangler login
    ```
    Copy the deployed `https://scarlet-secure-proxy.<subdomain>.workers.dev` URL.
 
+### Option B (Mobile / Browser): Cloudflare Dashboard
+1. Open [dash.cloudflare.com](https://dash.cloudflare.com) → **Workers & Pages → Create → Create Worker**, name it `scarlet-secure-proxy`, paste the contents of `backend/cloudflare-worker/src/index.js`, and deploy.
+2. In **Workers & Pages → KV**, create a namespace (e.g. `scarlet_secrets`), then in the Worker's **Settings → Bindings**, add a KV namespace binding named **`SCARLET_SECRETS_KV`**.
+3. In the Worker's **Settings → Variables and Secrets**, add a **Secret** named **`VAULT_ENCRYPTION_KEY`** (any random 32+ character string).
+4. Copy the Worker URL (`https://scarlet-secure-proxy.<your-subdomain>.workers.dev`) into Scarlet Admin (do **not** enter `inepulse-edge.siamvai9474737.workers.dev` as the Proxy URL).
+
 ---
 
 ## 3. Firebase Setup

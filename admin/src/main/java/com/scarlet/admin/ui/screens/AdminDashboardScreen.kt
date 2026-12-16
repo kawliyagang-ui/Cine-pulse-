@@ -137,6 +137,7 @@ fun AdminDashboardScreen(
     AdminBackdropContainer {
         Scaffold(
             containerColor = Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.onBackground,
             contentWindowInsets = WindowInsets.safeDrawing,
             topBar = {
                 AdminTopHeader(
@@ -360,7 +361,8 @@ private fun BannerStrip(
             IconButton(onClick = onDismiss) {
                 Icon(
                     imageVector = Icons.Filled.Close,
-                    contentDescription = "Dismiss notification"
+                    contentDescription = "Dismiss notification",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
@@ -489,8 +491,15 @@ private fun ApiConfigTab(
                     OutlinedTextField(
                         value = apiUi.proxyBaseUrl,
                         onValueChange = onProxyUrlChange,
-                        label = { Text("Cloudflare Worker Proxy URL") },
-                        placeholder = { Text("https://scarlet-edge-proxy.your-subdomain.workers.dev") },
+                        label = { Text("Scarlet Proxy Worker URL") },
+                        placeholder = { Text("https://scarlet-secure-proxy.your-subdomain.workers.dev") },
+                        supportingText = {
+                            Text(
+                                text = "Deploy backend/cloudflare-worker/src/index.js on Cloudflare Workers and paste its URL here (not inepulse-edge).",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        },
+                        isError = apiUi.proxyBaseUrl.contains("inepulse-edge", ignoreCase = true),
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                         modifier = Modifier
@@ -498,9 +507,20 @@ private fun ApiConfigTab(
                             .testTag("proxy_base_url_input")
                     )
 
+                    if (apiUi.proxyBaseUrl.contains("inepulse-edge", ignoreCase = true)) {
+                        Text(
+                            text = "inepulse-edge is your upstream API. The Proxy Worker connects to inepulse-edge server-side — paste your scarlet-secure-proxy.*.workers.dev URL above.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+
                     OutlinedButton(
                         onClick = onSaveProxyUrlOnly,
                         enabled = !apiUi.isSyncingStatus && apiUi.proxyBaseUrl.trim().startsWith("https://"),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = MaterialTheme.colorScheme.onSurface
+                        ),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(48.dp)
@@ -575,6 +595,9 @@ private fun ApiConfigTab(
                                 !apiUi.isSavingKey &&
                                 apiUi.proxyBaseUrl.trim().startsWith("https://") &&
                                 apiUi.apiKeyInput.isNotBlank(),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = MaterialTheme.colorScheme.onSurface
+                            ),
                             modifier = Modifier
                                 .weight(1f)
                                 .height(50.dp)

@@ -11,6 +11,9 @@
  */
 
 const UPSTREAM_BASE = "https://inepulse-edge.siamvai9474737.workers.dev";
+const DEFAULT_FIREBASE_PROJECT_ID = "gen-lang-client-0951996536";
+const DEFAULT_FIRESTORE_DATABASE_ID = "ai-studio-android-cinepuls-7b7eb319-ec15-4f3c-9841-212d84ec7318";
+const DEFAULT_ADMIN_EMAILS = "patsatbro@gmail.com";
 const GOOGLE_JWKS_URL =
   "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
 
@@ -47,7 +50,8 @@ export default {
           return jsonResponse({ ok: false, error: "Missing Firebase Authorization Bearer token." }, 401);
         }
 
-        const claims = await verifyFirebaseIdToken(idToken, env.FIREBASE_PROJECT_ID);
+        const projectId = env.FIREBASE_PROJECT_ID || DEFAULT_FIREBASE_PROJECT_ID;
+        const claims = await verifyFirebaseIdToken(idToken, projectId);
         if (!claims) {
           return jsonResponse({ ok: false, error: "Invalid or expired Firebase ID token." }, 401);
         }
@@ -373,7 +377,7 @@ async function importAesKey(secretInput) {
 async function isAuthorizedAdmin(claims, idToken, env) {
   if (!claims.email_verified) return false;
 
-  const allowedEmails = (env.ADMIN_EMAILS || "")
+  const allowedEmails = (env.ADMIN_EMAILS || DEFAULT_ADMIN_EMAILS)
     .split(",")
     .map((s) => s.trim().toLowerCase())
     .filter(Boolean);
@@ -382,8 +386,8 @@ async function isAuthorizedAdmin(claims, idToken, env) {
   }
 
   // Verify against Firestore /admins/{uid} using the caller's own verified Firebase ID token
-  const projectId = env.FIREBASE_PROJECT_ID;
-  const dbId = env.FIRESTORE_DATABASE_ID || "(default)";
+  const projectId = env.FIREBASE_PROJECT_ID || DEFAULT_FIREBASE_PROJECT_ID;
+  const dbId = env.FIRESTORE_DATABASE_ID || DEFAULT_FIRESTORE_DATABASE_ID;
   const docUrl = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/${dbId}/documents/admins/${claims.sub}`;
   const resp = await fetch(docUrl, {
     headers: { Authorization: `Bearer ${idToken}` },
