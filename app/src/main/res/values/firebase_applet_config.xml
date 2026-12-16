@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8" standalone="no"?>
 <resources>
     <string name="firestore_database_id" translatable="false">ai-studio-android-cinepuls-7b7eb319-ec15-4f3c-9841-212d84ec7318</string>
+    <string name="scarlet_firebase_project_id" translatable="false">gen-lang-client-0951996536</string>
+    <string name="scarlet_firebase_app_id" translatable="false">1:557262797120:android:1767f8b29f74da10e9e2a5</string>
+    <string name="scarlet_firebase_api_key" translatable="false">AIzaSyDMKFM2NGvB5JASz9CXwvLV-Flqwjr3XSA</string>
+    <string name="scarlet_firebase_storage_bucket" translatable="false">gen-lang-client-0951996536.firebasestorage.app</string>
+    <string name="scarlet_firebase_project_number" translatable="false">557262797120</string>
 </resources>

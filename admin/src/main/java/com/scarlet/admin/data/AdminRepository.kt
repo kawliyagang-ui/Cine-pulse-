@@ -64,6 +64,9 @@ class AdminRepository(
         email: String?,
         displayName: String?
     ): Result<Boolean> {
+        if (uid.isBlank()) {
+            return Result.failure(IllegalArgumentException("Missing authenticated user UID."))
+        }
         return try {
             val docRef = db.collection("admins").document(uid)
             val snap = docRef.get().await()
@@ -73,10 +76,11 @@ class AdminRepository(
             }
             // Bootstrapped primary admin email check
             val user = auth.currentUser
-            if (user != null && user.isEmailVerified && email.equals("patsatbro@gmail.com", ignoreCase = true)) {
+            val resolvedEmail = (email ?: user?.email)?.trim()
+            if (user != null && user.isEmailVerified && resolvedEmail.equals("patsatbro@gmail.com", ignoreCase = true)) {
                 val payload = mapOf(
                     "uid" to uid,
-                    "email" to (email ?: "patsatbro@gmail.com"),
+                    "email" to (resolvedEmail ?: "patsatbro@gmail.com"),
                     "displayName" to (displayName?.takeIf { it.isNotBlank() } ?: "Platform Admin").take(100),
                     "active" to true,
                     "createdAt" to FieldValue.serverTimestamp(),
@@ -85,45 +89,55 @@ class AdminRepository(
                 docRef.set(payload).await()
                 return Result.success(true)
             }
+            if (user != null && !user.isEmailVerified) {
+                return Result.failure(IllegalStateException("Google account email is not verified."))
+            }
             Result.success(false)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             logStructuredError(e, "get", "admins/$uid")
-            Result.failure(e)
+            val message = when ((e as? FirebaseFirestoreException)?.code) {
+                FirebaseFirestoreException.Code.UNAVAILABLE ->
+                    "Unable to reach Firebase Firestore. Check your internet connection and retry."
+                FirebaseFirestoreException.Code.PERMISSION_DENIED ->
+                    "Permission denied verifying administrator record in Firestore."
+                else -> e.localizedMessage ?: "Unable to verify administrator role."
+            }
+            Result.failure(IllegalStateException(message, e))
         }
     }
 
-    fun observeAdmins(): Flow<List<AdminRecordDoc>> =
+    fun observeAdmins(onError: (String) -> Unit = {}): Flow<List<AdminRecordDoc>> =
         db.collection("admins")
             .snapshots()
             .map { it.toObjects(AdminRecordDoc::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
-            .catch { handleFlow("admins", it) }
+            .catch { handleFlow("admins", it, onError) }
 
-    fun observeBackendConfig(): Flow<BackendConfigDoc?> =
+    fun observeBackendConfig(onError: (String) -> Unit = {}): Flow<BackendConfigDoc?> =
         db.collection("app_config").document("backend")
             .snapshots()
             .map { it.toObject(BackendConfigDoc::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
-            .catch { handleFlow("app_config/backend", it) }
+            .catch { handleFlow("app_config/backend", it, onError) }
 
-    fun observeContentConfig(): Flow<ContentConfigDoc?> =
+    fun observeContentConfig(onError: (String) -> Unit = {}): Flow<ContentConfigDoc?> =
         db.collection("app_config").document("content")
             .snapshots()
             .map { it.toObject(ContentConfigDoc::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
-            .catch { handleFlow("app_config/content", it) }
+            .catch { handleFlow("app_config/content", it, onError) }
 
-    fun observeSettingsConfig(): Flow<SettingsConfigDoc?> =
+    fun observeSettingsConfig(onError: (String) -> Unit = {}): Flow<SettingsConfigDoc?> =
         db.collection("app_config").document("settings")
             .snapshots()
             .map { it.toObject(SettingsConfigDoc::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
-            .catch { handleFlow("app_config/settings", it) }
+            .catch { handleFlow("app_config/settings", it, onError) }
 
-    fun observeErrorLogs(): Flow<List<ErrorLogDoc>> =
+    fun observeErrorLogs(onError: (String) -> Unit = {}): Flow<List<ErrorLogDoc>> =
         db.collection("error_logs")
             .orderBy("createdAt", Query.Direction.DESCENDING)
             .snapshots()
             .map { it.toObjects(ErrorLogDoc::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
-            .catch { handleFlow("error_logs", it) }
+            .catch { handleFlow("error_logs", it, onError) }
 
     // ---- Cloudflare Worker Proxy API Management ----
 
@@ -297,7 +311,17 @@ class AdminRepository(
                 "updatedAt" to FieldValue.serverTimestamp()
             )
             if (exists) {
-                ref.update(baseMap.filterValues { it != null }).await()
+                val updateMap = mutableMapOf<String, Any>(
+                    "proxyBaseUrl" to proxyBaseUrl.trim().trimEnd('/').take(500),
+                    "apiStatus" to apiStatus,
+                    "updatedBy" to uid,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+                keyHint?.take(16)?.let { updateMap["keyHint"] = it }
+                lastLatencyMs?.coerceAtLeast(0L)?.let { updateMap["lastLatencyMs"] = it }
+                val cleanErr = lastError?.trim()?.take(500)?.takeIf { it.isNotBlank() }
+                updateMap["lastError"] = cleanErr ?: FieldValue.delete()
+                ref.update(updateMap).await()
             } else {
                 baseMap["configType"] = "backend"
                 baseMap["createdAt"] = FieldValue.serverTimestamp()
@@ -447,12 +471,14 @@ class AdminRepository(
         }
     }
 
-    private fun handleFlow(path: String, error: Throwable) {
+    private fun handleFlow(path: String, error: Throwable, onError: (String) -> Unit) {
         val firestoreError = generateSequence(error) { it.cause }
             .filterIsInstance<FirebaseFirestoreException>()
             .firstOrNull()
         if (firestoreError == null && error is CancellationException) throw error
-        logStructuredError(firestoreError ?: error, "list", path)
+        val actual = firestoreError ?: error
+        logStructuredError(actual, "list", path)
+        onError("Firestore ($path): ${actual.localizedMessage ?: "Read failed"}")
     }
 
     private fun logStructuredError(exception: Throwable, op: String, path: String) {

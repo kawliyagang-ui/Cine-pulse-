@@ -23,7 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -872,9 +872,10 @@ private fun AppConfigTab(
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(
                             "scarlet" to "Scarlet",
-                            "crimson" to "Crimson",
-                            "ruby" to "Ruby",
-                            "rose_gold" to "Rose Gold"
+                            "crimson" to "Ruby",
+                            "rose" to "Velvet Rose",
+                            "amber" to "Amber Gold",
+                            "violet" to "Amethyst"
                         ).forEach { (id, label) ->
                             FilterChip(
                                 selected = accentId == id,
@@ -1033,7 +1034,7 @@ private fun ErrorMonitoringTab(
                 }
             }
         } else {
-            items(filtered, key = { it.id }) { log ->
+            itemsIndexed(filtered, key = { idx, log -> "err_${log.id}_$idx" }) { _, log ->
                 AdminGlassCard(
                     modifier = Modifier.fillMaxWidth(),
                     accentBorder = !log.resolved

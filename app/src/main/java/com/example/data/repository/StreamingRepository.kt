@@ -25,7 +25,7 @@ class StreamingRepository(
         contentConfig: ContentConfigDoc?
     ): Result<HomeFeed> {
         val base = proxyBaseUrl.trim().trimEnd('/')
-        if (base.isBlank()) {
+        if (base.isBlank() || (!base.startsWith("https://", ignoreCase = true) && !base.startsWith("http://", ignoreCase = true))) {
             return Result.failure(ProxyNotConfiguredException("Backend proxy URL is not configured yet."))
         }
         val endpoint = "$base/proxy/v1/home?source=all&lang=en"
@@ -113,6 +113,9 @@ class StreamingRepository(
         fullUrl: String,
         transform: (String) -> T
     ): Result<T> {
+        if (!fullUrl.startsWith("https://", ignoreCase = true) && !fullUrl.startsWith("http://", ignoreCase = true)) {
+            return Result.failure(ProxyNotConfiguredException("Invalid backend proxy URL."))
+        }
         return try {
             val response = api.getRaw(fullUrl)
             val bodyStr = response.body()?.string() ?: response.errorBody()?.string().orEmpty()
@@ -133,12 +136,20 @@ class StreamingRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            val friendlyMsg = when (e) {
+                is java.net.UnknownHostException,
+                is java.net.ConnectException -> "No internet connection or streaming proxy is unreachable."
+                is java.net.SocketTimeoutException -> "Connection timed out. Please try again."
+                is javax.net.ssl.SSLException -> "Secure connection failed. Check device date/time or network."
+                is org.json.JSONException -> "Streaming service returned invalid data."
+                else -> e.message ?: "Network error"
+            }
             userDataRepository.logClientError(
                 endpoint = fullUrl.substringAfter(".workers.dev", fullUrl),
                 httpStatus = 0,
-                message = e.message ?: "Network error"
+                message = friendlyMsg
             )
-            Result.failure(e)
+            Result.failure(IllegalStateException(friendlyMsg, e))
         }
     }
 

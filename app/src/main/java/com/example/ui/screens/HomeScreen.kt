@@ -444,7 +444,7 @@ private fun CategoriesRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            items(categories, key = { it.id }) { cat ->
+            itemsIndexed(categories, key = { idx, cat -> "cat_${cat.id}_$idx" }) { _, cat ->
                 GlassCard(
                     onClick = { onCategoryClick(cat) },
                     shape = RoundedCornerShape(16.dp),
@@ -483,7 +483,7 @@ private fun ContinueWatchingRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            items(items, key = { it.mediaId }) { item ->
+            itemsIndexed(items, key = { idx, item -> "cw_${item.mediaId}_$idx" }) { _, item ->
                 val progress = if (item.durationMs > 0L) {
                     (item.positionMs.toFloat() / item.durationMs.toFloat()).coerceIn(0f, 1f)
                 } else 0f

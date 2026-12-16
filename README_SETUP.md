@@ -51,10 +51,16 @@ npx wrangler login
 
 ## 3. Firebase Setup
 
-Firebase is already provisioned for project **`gen-lang-client-0951996536`** with Firestore database **`ai-studio-android-cinepuls-7b7eb319-ec15-4f3c-9841-212d84ec7318`** and deployed security rules (`firestore.rules`).
+Firebase is already provisioned for project **`gen-lang-client-0951996536`** (project number **`557262797120`**) with Firestore database **`ai-studio-android-cinepuls-7b7eb319-ec15-4f3c-9841-212d84ec7318`** and deployed security rules (`firestore.rules`).
 
 1. Ensure **Google Sign-In** is enabled in **Firebase Console → Authentication → Sign-in method** (for **Scarlet Admin**).
-2. Register `:admin` (`com.aistudio.scarletstream.admin.vqmrkz`) in **Firebase Console → Project Settings → Your apps** with your debug/release SHA-1 & SHA-256 certificates if you generate a separate `google-services.json` for release distribution.
+2. **Register the Admin App for Google Sign-In (Required for `:admin` APK login)**:
+   - `app/google-services.json` currently contains an Android OAuth client only for `:app` (`com.aistudio.scarletstream.vqmrkz`).
+   - In **Firebase Console → Project Settings → Your apps → Add app (Android)**, register **`com.aistudio.scarletstream.admin.vqmrkz`** with the **SHA-1** and **SHA-256** fingerprints of every keystore you use to sign the Admin APK:
+     - Workspace `debug.keystore` SHA-1: `E6:D8:75:36:AC:80:18:23:43:E3:C8:F8:D1:05:35:33:B5:77:16:5F`
+     - Workspace `debug.keystore` SHA-256: `C6:B3:3D:0D:1C:85:59:B5:E5:51:9D:9B:52:C2:F7:31:05:4B:A9:08:79:9A:12:D1:24:EA:8B:4C:5A:A7:CD:71`
+     - Plus your upload/release keystore's SHA-1 & SHA-256 (`keytool -list -v -keystore my-upload-key.jks`).
+   - Without `:admin` + its signing SHA-1 registered in Firebase Console, Google Credential Manager on device will fail with `NoCredentialException` / `DEVELOPER_ERROR (10)`.
 3. The primary admin email (`patsatbro@gmail.com`) is automatically bootstrapped into `/admins/{uid}` on first verified Google Sign-In in Scarlet Admin. Additional admins can be added from the **Firebase** tab in Scarlet Admin.
 
 ---
@@ -71,7 +77,12 @@ Firebase is already provisioned for project **`gen-lang-client-0951996536`** wit
 
 ---
 
-## 5. Building Both Separate APKs
+## 5. Testing & Building Both Separate APKs
+
+### Unit & Robolectric Tests
+```bash
+./gradlew :app:testDebugUnitTest :admin:testDebugUnitTest
+```
 
 ### Main App APK (`com.aistudio.scarletstream.vqmrkz`)
 - **Debug APK**:
@@ -79,11 +90,16 @@ Firebase is already provisioned for project **`gen-lang-client-0951996536`** wit
   ./gradlew :app:assembleDebug
   ```
   Output: `app/build/outputs/apk/debug/app-debug.apk`
-- **Release APK** (with `KEYSTORE_PATH`, `STORE_PASSWORD`, `KEY_PASSWORD` environment variables set):
+- **Signed Release APK** (with `KEYSTORE_PATH`, `STORE_PASSWORD`, `KEY_PASSWORD` environment variables set):
   ```bash
   ./gradlew :app:assembleRelease
   ```
   Output: `app/build/outputs/apk/release/app-release.apk`
+- **Unsigned Release APK** (CI / no keystore configured):
+  ```bash
+  ./gradlew -I gradle/unsigned-release.init.gradle :app:assembleRelease
+  ```
+  Output: `app/build/outputs/apk/release/app-release-unsigned.apk`
 
 ### Admin App APK (`com.aistudio.scarletstream.admin.vqmrkz`)
 - **Debug APK**:
@@ -91,8 +107,18 @@ Firebase is already provisioned for project **`gen-lang-client-0951996536`** wit
   ./gradlew :admin:assembleDebug
   ```
   Output: `admin/build/outputs/apk/debug/admin-debug.apk`
-- **Release APK**:
+- **Signed Release APK** (with `KEYSTORE_PATH`, `STORE_PASSWORD`, `KEY_PASSWORD` environment variables set):
   ```bash
   ./gradlew :admin:assembleRelease
   ```
   Output: `admin/build/outputs/apk/release/admin-release.apk`
+- **Unsigned Release APK** (CI / no keystore configured):
+  ```bash
+  ./gradlew -I gradle/unsigned-release.init.gradle :admin:assembleRelease
+  ```
+  Output: `admin/build/outputs/apk/release/admin-release-unsigned.apk`
+
+### GitHub Actions Secrets (`.github/workflows/android-build.yml`)
+- `GOOGLE_SERVICES_JSON`: Base64-encoded `google-services.json` (optional; falls back to `firebase_applet_config.xml` if omitted).
+- `RELEASE_KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_PASSWORD`: Optional release keystore credentials for signed release APKs (if omitted, CI builds unsigned release APKs).
+

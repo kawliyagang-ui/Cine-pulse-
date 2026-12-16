@@ -15,8 +15,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
@@ -82,7 +82,7 @@ fun MoviesCatalogScreen(
                         )
                     )
                 }
-                items(categories, key = { it.id }) { cat ->
+                itemsIndexed(categories, key = { idx, cat -> "cat_chip_${cat.id}_$idx" }) { _, cat ->
                     FilterChip(
                         selected = selectedCategoryPath == cat.path,
                         onClick = { onSelectCategory(cat.path) },
@@ -280,7 +280,7 @@ private fun CatalogGridStateContent(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    items(state.data, key = { it.id }) { item ->
+                    itemsIndexed(state.data, key = { idx, item -> "grid_${item.id}_$idx" }) { _, item ->
                         PosterCard(
                             item = item,
                             onClick = { onMediaClick(item) },

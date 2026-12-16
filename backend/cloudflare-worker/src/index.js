@@ -388,7 +388,9 @@ async function isAuthorizedAdmin(claims, idToken, env) {
   const resp = await fetch(docUrl, {
     headers: { Authorization: `Bearer ${idToken}` },
   });
-  return resp.ok;
+  if (!resp.ok) return false;
+  const doc = await resp.json().catch(() => null);
+  return doc?.fields?.active?.booleanValue === true;
 }
 
 async function verifyFirebaseIdToken(token, projectId) {

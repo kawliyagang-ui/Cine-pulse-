@@ -12,6 +12,7 @@ import com.example.domain.model.MediaDetails
 import com.example.domain.model.MediaItem
 import com.example.domain.model.StreamSource
 import com.example.domain.model.UiState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -41,9 +42,22 @@ class DetailsViewModel(
     }
 
     fun loadDetails() {
+        if (mediaId.isBlank()) {
+            _detailsState.value = UiState.Error("Invalid title identifier.")
+            return
+        }
         viewModelScope.launch {
             _detailsState.value = UiState.Loading
-            val backend = userDataRepository.observeBackendConfig().firstOrNull()
+            val backend = try {
+                userDataRepository.observeBackendConfig().firstOrNull()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _detailsState.value = UiState.Error(
+                    e.localizedMessage ?: "Unable to connect to configuration service. Check your internet connection."
+                )
+                return@launch
+            }
             val proxyUrl = backend?.proxyBaseUrl?.trim().orEmpty()
             activeProxyUrl = proxyUrl
             if (proxyUrl.isBlank()) {
@@ -86,14 +100,17 @@ class DetailsViewModel(
     }
 
     fun enqueueAuthorizedDownload(context: Context, title: String, source: StreamSource) {
-        val downloadUrl = source.downloadUrl?.takeIf { it.isNotBlank() } ?: run {
-            _downloadStatusMessage.value = "No authorized download URL available for this source."
+        val downloadUrl = source.downloadUrl?.trim()?.takeIf {
+            it.startsWith("https://", ignoreCase = true) || it.startsWith("http://", ignoreCase = true)
+        } ?: run {
+            _downloadStatusMessage.value = "No valid download URL available for this source."
             return
         }
         viewModelScope.launch {
             try {
-                val safeName = title.replace(Regex("[^a-zA-Z0-9._-]"), "_").take(48)
-                val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+                val safeName = title.replace(Regex("[^a-zA-Z0-9._-]"), "_").ifBlank { "scarlet_video" }.take(48)
+                val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager
+                    ?: throw IllegalStateException("Download service unavailable on this device.")
                 val request = DownloadManager.Request(Uri.parse(downloadUrl))
                     .setTitle("$title (${source.quality})")
                     .setDescription("Downloading via Scarlet")
@@ -110,6 +127,8 @@ class DetailsViewModel(
 
                 dm.enqueue(request)
                 _downloadStatusMessage.value = "Download queued: $title (${source.quality})"
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _downloadStatusMessage.value = e.localizedMessage ?: "Unable to start download"
             }

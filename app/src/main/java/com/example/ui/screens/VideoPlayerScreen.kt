@@ -169,31 +169,43 @@ fun VideoPlayerScreen(
 
     // Load MediaItem when source changes
     LaunchedEffect(currentSourceIndex) {
-        val source = request.sources.getOrNull(currentSourceIndex) ?: return@LaunchedEffect
+        val source = request.sources.getOrNull(currentSourceIndex)
+        if (source == null || source.streamUrl.isBlank()) {
+            isBuffering = false
+            playerError = "No valid streaming source URL available."
+            return@LaunchedEffect
+        }
         val resumeFrom = if (exoPlayer.currentPosition > 0L) exoPlayer.currentPosition else request.resumePositionMs
         playerError = null
         isBuffering = true
 
-        val subtitleConfigs = request.subtitles.map { sub ->
-            MediaItem.SubtitleConfiguration.Builder(Uri.parse(sub.url))
-                .setMimeType(MimeTypes.APPLICATION_SUBRIP)
-                .setLanguage(sub.language)
-                .setLabel(sub.label)
-                .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
+        try {
+            val subtitleConfigs = request.subtitles.mapNotNull { sub ->
+                val url = sub.url.trim()
+                if (url.isBlank()) null
+                else MediaItem.SubtitleConfiguration.Builder(Uri.parse(url))
+                    .setMimeType(MimeTypes.APPLICATION_SUBRIP)
+                    .setLanguage(sub.language)
+                    .setLabel(sub.label)
+                    .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
+                    .build()
+            }
+
+            val mediaItem = MediaItem.Builder()
+                .setUri(source.streamUrl.trim())
+                .setSubtitleConfigurations(subtitleConfigs)
                 .build()
-        }
 
-        val mediaItem = MediaItem.Builder()
-            .setUri(source.streamUrl)
-            .setSubtitleConfigurations(subtitleConfigs)
-            .build()
-
-        exoPlayer.setMediaItem(mediaItem)
-        exoPlayer.prepare()
-        if (resumeFrom > 0L) {
-            exoPlayer.seekTo(resumeFrom)
+            exoPlayer.setMediaItem(mediaItem)
+            exoPlayer.prepare()
+            if (resumeFrom > 0L) {
+                exoPlayer.seekTo(resumeFrom)
+            }
+            exoPlayer.playbackParameters = PlaybackParameters(playbackSpeed)
+        } catch (e: Exception) {
+            isBuffering = false
+            playerError = e.localizedMessage ?: "Unable to prepare media playback."
         }
-        exoPlayer.playbackParameters = PlaybackParameters(playbackSpeed)
     }
 
     // Player listener
@@ -363,11 +375,13 @@ fun VideoPlayerScreen(
                             val delta = -dragAmount / 450f
                             val updated = (volumeFraction + delta).coerceIn(0f, 1f)
                             volumeFraction = updated
-                            audioManager.setStreamVolume(
-                                AudioManager.STREAM_MUSIC,
-                                (updated * maxVolume).toInt(),
-                                0
-                            )
+                            runCatching {
+                                audioManager.setStreamVolume(
+                                    AudioManager.STREAM_MUSIC,
+                                    (updated * maxVolume).toInt(),
+                                    0
+                                )
+                            }
                         }
                     }
             )
@@ -531,11 +545,13 @@ fun VideoPlayerScreen(
                         value = volumeFraction,
                         onValueChange = { v ->
                             volumeFraction = v
-                            audioManager.setStreamVolume(
-                                AudioManager.STREAM_MUSIC,
-                                (v * maxVolume).toInt(),
-                                0
-                            )
+                            runCatching {
+                                audioManager.setStreamVolume(
+                                    AudioManager.STREAM_MUSIC,
+                                    (v * maxVolume).toInt(),
+                                    0
+                                )
+                            }
                         },
                         valueRange = 0f..1f,
                         colors = SliderDefaults.colors(

@@ -13,11 +13,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -51,11 +54,13 @@ import com.scarlet.admin.ui.theme.AdminGlassCard
 
 @Composable
 fun AdminAuthScreen(
+    signedInEmail: String?,
     isCheckingAdmin: Boolean,
     accessDeniedEmail: String?,
     accessDeniedUid: String?,
     verificationError: String?,
     onSignedIn: () -> Unit,
+    onRetryVerification: () -> Unit,
     onSignOutRequested: () -> Unit
 ) {
     val context = LocalContext.current
@@ -66,8 +71,8 @@ fun AdminAuthScreen(
     var autoTried by remember { mutableStateOf(false) }
     var authError by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(accessDeniedEmail) {
-        if (!autoTried && accessDeniedEmail == null) {
+    LaunchedEffect(signedInEmail, accessDeniedEmail, verificationError) {
+        if (!autoTried && signedInEmail == null && accessDeniedEmail == null && verificationError == null) {
             autoTried = true
             attemptAdminAutoSignIn(
                 context = context,
@@ -84,6 +89,7 @@ fun AdminAuthScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .systemBarsPadding()
+                .verticalScroll(rememberScrollState())
                 .padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
@@ -177,6 +183,60 @@ fun AdminAuthScreen(
                         ) {
                             Text("Sign Out & Switch Account")
                         }
+                    } else if (signedInEmail != null && !verificationError.isNullOrBlank()) {
+                        AdminGlassCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                            accentBorder = true
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = "Verification Error",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                                Text(
+                                    text = "Signed in as $signedInEmail",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = verificationError,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+
+                        Button(
+                            onClick = onRetryVerification,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(50.dp)
+                                .testTag("admin_retry_verification_button"),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary
+                            ),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Icon(Icons.Filled.Refresh, contentDescription = null)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Retry Admin Verification")
+                        }
+
+                        OutlinedButton(
+                            onClick = onSignOutRequested,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(50.dp)
+                                .testTag("admin_error_sign_out_button"),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Text("Sign Out & Switch Account")
+                        }
                     } else {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -223,6 +283,7 @@ fun AdminAuthScreen(
                                     scope = scope,
                                     onAuthCancelled = {
                                         isSigningIn = false
+                                        authError = "Sign-in was cancelled. Ensure a Google account is selected and the Admin package/SHA-1 is registered in Firebase."
                                     }
                                 )
                             },

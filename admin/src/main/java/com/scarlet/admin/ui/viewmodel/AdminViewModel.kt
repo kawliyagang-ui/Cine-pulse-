@@ -58,21 +58,6 @@ class AdminViewModel(
     val identity: AdminIdentityInfo
 ) : ViewModel() {
 
-    val backendConfig: StateFlow<BackendConfigDoc?> = repository.observeBackendConfig()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
-
-    val contentConfig: StateFlow<ContentConfigDoc?> = repository.observeContentConfig()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
-
-    val settingsConfig: StateFlow<SettingsConfigDoc?> = repository.observeSettingsConfig()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
-
-    val admins: StateFlow<List<AdminRecordDoc>> = repository.observeAdmins()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    val errorLogs: StateFlow<List<ErrorLogDoc>> = repository.observeErrorLogs()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
     private val _selectedTab = MutableStateFlow(AdminTab.API_CONFIG)
     val selectedTab: StateFlow<AdminTab> = _selectedTab.asStateFlow()
 
@@ -81,6 +66,25 @@ class AdminViewModel(
 
     private val _banner = MutableStateFlow<AdminBannerMessage?>(null)
     val banner: StateFlow<AdminBannerMessage?> = _banner.asStateFlow()
+
+    private val onFirestoreStreamError: (String) -> Unit = { msg ->
+        _banner.value = AdminBannerMessage(msg, isError = true)
+    }
+
+    val backendConfig: StateFlow<BackendConfigDoc?> = repository.observeBackendConfig(onFirestoreStreamError)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    val contentConfig: StateFlow<ContentConfigDoc?> = repository.observeContentConfig(onFirestoreStreamError)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    val settingsConfig: StateFlow<SettingsConfigDoc?> = repository.observeSettingsConfig(onFirestoreStreamError)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    val admins: StateFlow<List<AdminRecordDoc>> = repository.observeAdmins(onFirestoreStreamError)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val errorLogs: StateFlow<List<ErrorLogDoc>> = repository.observeErrorLogs(onFirestoreStreamError)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _isBusyAction = MutableStateFlow(false)
     val isBusyAction: StateFlow<Boolean> = _isBusyAction.asStateFlow()

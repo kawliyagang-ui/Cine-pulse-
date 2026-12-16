@@ -90,7 +90,7 @@ const val ROUTE_MOVIES = "movies"
 const val ROUTE_TV_SHOWS = "tv_shows"
 const val ROUTE_SEARCH = "search"
 const val ROUTE_PROFILE = "profile"
-const val ROUTE_DETAILS = "details/{mediaId}/{titleHint}"
+const val ROUTE_DETAILS = "details?mediaId={mediaId}&titleHint={titleHint}"
 const val ROUTE_PLAYER = "player"
 
 private data class BottomTab(
@@ -161,20 +161,26 @@ fun ScarletMainShell() {
         val showChromeNav = currentRoute in bottomTabs.map { it.route }
 
         val openDetails: (MediaItem) -> Unit = { item ->
-            val encId = Uri.encode(item.id)
-            val encTitle = Uri.encode(item.title)
-            navController.navigate("details/$encId/$encTitle")
+            if (item.id.isNotBlank()) {
+                val encId = Uri.encode(item.id)
+                val encTitle = Uri.encode(item.title)
+                navController.navigate("details?mediaId=$encId&titleHint=$encTitle")
+            }
         }
 
         val openPlayback: (PlaybackRequest) -> Unit = { req ->
-            activePlaybackRequest = req
-            navController.navigate(ROUTE_PLAYER)
+            if (req.sources.isNotEmpty()) {
+                activePlaybackRequest = req
+                navController.navigate(ROUTE_PLAYER)
+            }
         }
 
         val resumeFromDoc: (com.example.data.model.ContinueWatchingDoc) -> Unit = { doc ->
-            val encId = Uri.encode(doc.mediaId)
-            val encTitle = Uri.encode(doc.title)
-            navController.navigate("details/$encId/$encTitle")
+            if (doc.mediaId.isNotBlank()) {
+                val encId = Uri.encode(doc.mediaId)
+                val encTitle = Uri.encode(doc.title)
+                navController.navigate("details?mediaId=$encId&titleHint=$encTitle")
+            }
         }
 
         LuxuryBackdropContainer {
@@ -293,8 +299,14 @@ fun ScarletMainShell() {
                             composable(
                                 route = ROUTE_DETAILS,
                                 arguments = listOf(
-                                    navArgument("mediaId") { type = NavType.StringType },
-                                    navArgument("titleHint") { type = NavType.StringType }
+                                    navArgument("mediaId") {
+                                        type = NavType.StringType
+                                        defaultValue = ""
+                                    },
+                                    navArgument("titleHint") {
+                                        type = NavType.StringType
+                                        defaultValue = ""
+                                    }
                                 )
                             ) { backStackEntry ->
                                 val encodedId = backStackEntry.arguments?.getString("mediaId").orEmpty()
@@ -303,7 +315,7 @@ fun ScarletMainShell() {
                                 val titleHint = Uri.decode(encodedTitle)
 
                                 val detailsVm: DetailsViewModel = viewModel(
-                                    key = mediaId,
+                                    key = "details_${mediaId.ifBlank { "empty" }}",
                                     factory = viewModelFactory {
                                         initializer {
                                             val app = checkNotNull(this[APPLICATION_KEY])
@@ -341,6 +353,10 @@ fun ScarletMainShell() {
                                         userDataRepository = ServiceLocator.provideUserDataRepository(context),
                                         onBack = { navController.popBackStack() }
                                     )
+                                } else {
+                                    androidx.compose.runtime.LaunchedEffect(Unit) {
+                                        navController.popBackStack()
+                                    }
                                 }
                             }
                         }

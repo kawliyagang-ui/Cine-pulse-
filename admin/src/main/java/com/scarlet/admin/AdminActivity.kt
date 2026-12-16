@@ -8,6 +8,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -33,9 +34,10 @@ class AdminActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
+        val firebaseApp = ScarletAdminApp.ensureFirebaseInitialized(this) ?: FirebaseApp.getInstance()
         val dbId = getString(R.string.firestore_database_id)
         val projectId = getString(R.string.firebase_project_id)
-        val firestore = FirebaseFirestore.getInstance(FirebaseApp.getInstance(), dbId)
+        val firestore = FirebaseFirestore.getInstance(firebaseApp, dbId)
         val repository = AdminRepository(db = firestore)
 
         setContent {
@@ -49,6 +51,7 @@ class AdminActivity : ComponentActivity() {
                 var isAuthorizedAdmin by remember { mutableStateOf(false) }
                 var accessDeniedEmail by remember { mutableStateOf<String?>(null) }
                 var verificationError by remember { mutableStateOf<String?>(null) }
+                var verificationAttempt by remember { mutableIntStateOf(0) }
 
                 DisposableEffect(Unit) {
                     val listener = FirebaseAuth.AuthStateListener { auth ->
@@ -56,6 +59,7 @@ class AdminActivity : ComponentActivity() {
                         if (auth.currentUser == null) {
                             isAuthorizedAdmin = false
                             accessDeniedEmail = null
+                            verificationError = null
                             isCheckingAdmin = false
                         }
                     }
@@ -64,7 +68,7 @@ class AdminActivity : ComponentActivity() {
                 }
 
                 val uid = currentUser?.uid
-                LaunchedEffect(uid) {
+                LaunchedEffect(uid, verificationAttempt) {
                     val user = currentUser
                     if (user == null) {
                         isAuthorizedAdmin = false
@@ -119,13 +123,25 @@ class AdminActivity : ComponentActivity() {
                     }
                 } else {
                     AdminAuthScreen(
+                        signedInEmail = currentUser?.email ?: currentUser?.uid,
                         isCheckingAdmin = isCheckingAdmin,
                         accessDeniedEmail = accessDeniedEmail,
                         accessDeniedUid = uid,
                         verificationError = verificationError,
-                        onSignedIn = { currentUser = Firebase.auth.currentUser },
+                        onSignedIn = {
+                            currentUser = Firebase.auth.currentUser
+                            verificationAttempt++
+                        },
+                        onRetryVerification = {
+                            verificationAttempt++
+                        },
                         onSignOutRequested = {
-                            adminSignOut(credentialManager = credentialManager, scope = scope)
+                            adminSignOut(credentialManager = credentialManager, scope = scope) {
+                                currentUser = null
+                                isAuthorizedAdmin = false
+                                accessDeniedEmail = null
+                                verificationError = null
+                            }
                         }
                     )
                 }

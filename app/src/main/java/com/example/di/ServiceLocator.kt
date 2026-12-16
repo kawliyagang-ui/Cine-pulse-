@@ -12,6 +12,8 @@ import com.example.data.remote.ApiResponseParser
 import com.example.data.remote.ScarletProxyApi
 import com.example.data.repository.StreamingRepository
 import com.example.data.repository.UserDataRepository
+import com.example.ScarletMainApp
+import com.google.firebase.FirebaseApp
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -93,8 +95,10 @@ object ServiceLocator {
     }
 
     fun provideFirestore(context: Context): FirebaseFirestore {
-        val dbId = context.applicationContext.getString(R.string.firestore_database_id)
-        return FirebaseFirestore.getInstance(dbId)
+        val appContext = context.applicationContext
+        val firebaseApp = ScarletMainApp.ensureFirebaseInitialized(appContext) ?: FirebaseApp.getInstance()
+        val dbId = appContext.getString(R.string.firestore_database_id)
+        return FirebaseFirestore.getInstance(firebaseApp, dbId)
     }
 
     private fun getOrCreateDeviceId(context: Context): String {

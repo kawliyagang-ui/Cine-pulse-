@@ -502,7 +502,7 @@ fun DetailsScreen(
                             }
 
                             val episodes = activeSeason?.episodes.orEmpty()
-                            items(episodes, key = { "s${it.seasonNumber}_e${it.episodeNumber}" }) { ep ->
+                            itemsIndexed(episodes, key = { idx, ep -> "s${ep.seasonNumber}_e${ep.episodeNumber}_$idx" }) { _, ep ->
                                 EpisodeRowCard(
                                     episode = ep,
                                     downloadsEnabled = downloadsEnabled,
@@ -617,7 +617,7 @@ fun DetailsScreen(
                                         contentPadding = PaddingValues(horizontal = 16.dp),
                                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                                     ) {
-                                        items(details.similar, key = { it.id }) { item ->
+                                        itemsIndexed(details.similar, key = { idx, item -> "sim_${item.id}_$idx" }) { _, item ->
                                             PosterCard(
                                                 item = item,
                                                 onClick = { onOpenSimilar(item) }

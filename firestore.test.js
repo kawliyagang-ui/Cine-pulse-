@@ -235,8 +235,24 @@ test("Admin RBAC: verified admin manages app_config and admins; spoofed/normal u
     })
   );
 
+  // Admin can save settings with Main App accent IDs (including rose, amber, violet)
+  await assertSucceeds(
+    adminDb.collection("app_config").doc("settings").set({
+      configType: "settings",
+      defaultThemeMode: "dark",
+      defaultAccentId: "rose",
+      downloadsEnabled: true,
+      maintenanceMode: false,
+      maintenanceMessage: "",
+      updatedBy: ADMIN_UID,
+      createdAt: past,
+      updatedAt: past,
+    })
+  );
+
   // Main App (no login) can get specific non-secret config docs, but cannot list collection
   await assertSucceeds(testEnv.unauthenticatedContext().firestore().collection("app_config").doc("backend").get());
+  await assertSucceeds(testEnv.unauthenticatedContext().firestore().collection("app_config").doc("settings").get());
   await assertSucceeds(aliceDb.collection("app_config").doc("backend").get());
   await assertFails(aliceDb.collection("app_config").get());
 });

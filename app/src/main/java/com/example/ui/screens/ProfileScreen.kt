@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -202,7 +202,7 @@ fun ProfileScreen(
             }
             item(key = "profile_continue_list") {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(continueWatching, key = { it.mediaId }) { item ->
+                    itemsIndexed(continueWatching, key = { idx, item -> "profile_cw_${item.mediaId}_$idx" }) { _, item ->
                         GlassCard(
                             onClick = { onResumeClick(item) },
                             modifier = Modifier.width(190.dp)
@@ -251,7 +251,7 @@ fun ProfileScreen(
                 }
             }
         } else {
-            items(watchlist, key = { it.mediaId }) { w ->
+            itemsIndexed(watchlist, key = { idx, w -> "profile_wl_${w.mediaId}_$idx" }) { _, w ->
                 val media = MediaItem(
                     id = w.mediaId,
                     title = w.title,
